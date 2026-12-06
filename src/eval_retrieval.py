@@ -4,7 +4,22 @@ import pandas as pd
 
 def gold_sets(questions, paragraphs, text_only=False):
     """Per question, one set of gold para_ids per annotator who gave evidence."""
-    lookup = {(r.paper_id, r.text): r.para_id for r in paragraphs.drop_duplicates(["paper_id", "text"]).itertuples()}
+    uniq = paragraphs.drop_duplicates(["paper_id", "text"])
+    lookup = {(r.paper_id, r.text): r.para_id for r in uniq.itertuples()}
+    by_paper = {}
+    for r in uniq.itertuples():
+        by_paper.setdefault(r.paper_id, []).append((r.para_id, r.text))
+
+    def find(pid, e):
+        hit = lookup.get((pid, e))
+        if hit is not None:
+            return hit
+        if len(e) >= 40:   # gold string is a fragment of exactly one paragraph
+            hits = [p for p, t in by_paper.get(pid, []) if e in t]
+            if len(hits) == 1:
+                return hits[0]
+        return None
+
     out, n_ev, n_hit = {}, 0, 0
     for q in questions.itertuples():
         sets = []
@@ -16,7 +31,7 @@ def gold_sets(questions, paragraphs, text_only=False):
                 if text_only and "FLOAT SELECTED" in e:
                     continue
                 n_ev += 1
-                pid = lookup.get((q.paper_id, e))
+                pid = find(q.paper_id, e)
                 if pid is not None:
                     ids.add(pid); n_hit += 1
             if ids:
