@@ -1,0 +1,7 @@
+rank_bm25
+faiss-cpu
+sentence-transformers
+pandas
+pyarrow
+scikit-learn
+matplotlib
