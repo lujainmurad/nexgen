@@ -6,3 +6,4 @@ pyarrow
 scikit-learn
 matplotlib
 openai>=1.40
+nltk
