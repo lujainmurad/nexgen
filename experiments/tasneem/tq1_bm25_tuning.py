@@ -1,75 +1,17 @@
 
 from pathlib import Path
 from itertools import product
-from collections import defaultdict
-import re
 
 import pandas as pd
-from rank_bm25 import BM25Okapi
-from nltk.stem import PorterStemmer
 from tqdm import tqdm
 
 from src.data import load_tables
+from src.retrieval import BM25Retriever
 from src.eval_retrieval import gold_sets, retrieval_metrics
 
 
 # ==========================================
-# 1. EXPERIMENTAL BM25 RETRIEVER
-# ==========================================
-
-TOKEN = re.compile(r"[a-z0-9]+")
-
-
-class ExperimentalBM25:
-    def __init__(self, paragraphs, k1=1.5, b=0.75, stemming=False):
-        self.by_paper = {}
-        self.k1 = k1
-        self.b = b
-        self.stemming = stemming
-        self.stemmer = PorterStemmer()
-
-        for paper_id, group in paragraphs.groupby("paper_id", sort=False):
-            group = group.drop_duplicates("text")
-
-            documents = group["text"].tolist()
-            para_ids = group["para_id"].tolist()
-
-            tokenized = [self.tokenize(text) for text in documents]
-
-            self.by_paper[paper_id] = (
-                para_ids,
-                BM25Okapi(tokenized, k1=k1, b=b)
-            )
-
-    def tokenize(self, text):
-        from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
-
-        tokens = [
-            word for word in TOKEN.findall(text.lower())
-            if word not in ENGLISH_STOP_WORDS
-        ]
-
-        if self.stemming:
-            tokens = [self.stemmer.stem(word) for word in tokens]
-
-        return tokens
-
-    def rank(self, paper_id, question):
-        para_ids, bm25 = self.by_paper[paper_id]
-
-        scores = bm25.get_scores(self.tokenize(question))
-
-        order = sorted(
-            range(len(scores)),
-            key=lambda i: scores[i],
-            reverse=True
-        )
-
-        return [para_ids[i] for i in order]
-
-
-# ==========================================
-# 2. LOAD TEAM'S PROCESSED DEV DATA
+# 1. LOAD QASPER DEVELOPMENT DATA
 # ==========================================
 
 print("Loading QASPER development data...")
@@ -86,7 +28,7 @@ print("Questions with usable gold evidence:", len(gold))
 
 
 # ==========================================
-# 3. DEFINE CONFIGURATIONS
+# 2. DEFINE BM25 CONFIGURATIONS
 # ==========================================
 
 k1_values = [1.2, 1.5, 2.0]
@@ -101,7 +43,7 @@ print("Total configurations:", len(configurations))
 
 
 # ==========================================
-# 4. RUN BM25 EXPERIMENTS
+# 3. RUN BM25 EXPERIMENTS
 # ==========================================
 
 all_results = []
@@ -113,7 +55,8 @@ for k1, b, stemming in configurations:
         f"stemming={stemming}"
     )
 
-    retriever = ExperimentalBM25(
+    # Use the team's actual BM25 implementation
+    retriever = BM25Retriever(
         paragraphs,
         k1=k1,
         b=b,
@@ -126,18 +69,24 @@ for k1, b, stemming in configurations:
         questions.itertuples(),
         total=len(questions)
     ):
+
         paper_id = question.paper_id
         question_id = question.question_id
 
         if question_id not in gold:
             continue
 
-        rankings[question_id] = retriever.rank(
+        ranked_results = retriever.rank(
             paper_id,
             question.question
         )
 
-    # Evaluate using the team's evaluation function
+        # The evaluator expects paragraph IDs, not (ID, score) tuples
+        rankings[question_id] = [
+            para_id for para_id, score in ranked_results
+        ]
+
+    # Evaluate using the team's evaluator
     metrics = retrieval_metrics(rankings, gold)
 
     result = {
@@ -156,7 +105,7 @@ for k1, b, stemming in configurations:
 
 
 # ==========================================
-# 5. SAVE RESULTS
+# 4. SAVE RESULTS
 # ==========================================
 
 results_df = pd.DataFrame(all_results)
@@ -171,7 +120,9 @@ project_root = Path(__file__).resolve().parents[2]
 results_folder = project_root / "results"
 results_folder.mkdir(parents=True, exist_ok=True)
 
-output_file = results_folder / "tasneem_tq1_bm25_tuning.csv"
+output_file = (
+    results_folder / "tasneem_tq1_bm25_tuning.csv"
+)
 
 results_df.to_csv(output_file, index=False)
 
