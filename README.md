@@ -46,3 +46,14 @@ import sys; sys.path.insert(0, "src")
 ```
 
 API keys go in Colab Secrets (key icon, e.g. `GEMINI_API_KEY`) or a local `.env`, never in code.
+
+## GA3 MCP server
+
+Install the project requirements and run `python src/mcp_server.py` from the repository root.
+To call the tools interactively, run `npx @modelcontextprotocol/inspector python src/mcp_server.py`.
+
+| Tool | Required data |
+|---|---|
+| `get_paper` | Dev and test QASPER JSON in `data/raw/` |
+| `search_papers` | AA3's `paper_index.faiss` and `paper_index_ids.parquet` in `data/processed/`. The embedding model and query prefix must match the AA3 index. |
+| `get_evidence` | Processed dev and test tables. The shared retriever builds its dense index on first use if needed. Pass `rerank=false` to return the hybrid retrieval results directly. |
