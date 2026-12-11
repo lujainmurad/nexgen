@@ -57,3 +57,20 @@ To call the tools interactively, run `npx @modelcontextprotocol/inspector python
 | `get_paper` | Dev and test QASPER JSON in `data/raw/` |
 | `search_papers` | AA3's `paper_index.faiss` and `paper_index_ids.parquet` in `data/processed/`. The embedding model and query prefix must match the AA3 index. |
 | `get_evidence` | Processed dev and test tables. The shared retriever builds its dense index on first use if needed. Pass `rerank=false` to return the hybrid retrieval results directly. |
+
+## GA4 model comparison
+
+Place the shared `questions_dev_mini.jsonl` in `data/processed/`. Freeze the
+retrieved and reranked evidence once from the repository root, then give the
+same evidence file to every model runner.
+
+```powershell
+python src/compare_llms.py freeze
+python src/compare_llms.py run --out results/llm_compare_gemini.jsonl
+```
+
+The Gemini run reads `GEMINI_API_KEY` from the environment. It writes
+predictions and a metrics JSON with official QASPER scores, timing and token
+usage. For a local Qwen client, import `run_model` and pass the same frozen
+evidence file. Use `score_predictions` to score its predictions on those IDs.
+Use score_faithfulness with the shared RT7 RAGAS judge to score cited answers.

@@ -1,0 +1,2 @@
+model,answers,answer_f1,answer_f1_extractive,answer_f1_abstractive,answer_f1_boolean,answer_f1_none,evidence_f1,missing_predictions,seconds_per_answer,faithfulness,estimated_paid_usd_per_1000_answers,input_usd_per_million_tokens,output_usd_per_million_tokens,pricing_source,pricing_checked
+gemini-3.5-flash-lite,300,0.44902147881551724,0.4697291426704134,0.16789278623606257,0.5161290322580645,0.84375,0.48982010582010577,0,3.51,,0.311812,0.30,2.50,https://ai.google.dev/gemini-api/docs/pricing?hl=ar,2026-12-11
