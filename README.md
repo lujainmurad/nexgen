@@ -74,3 +74,20 @@ predictions and a metrics JSON with official QASPER scores, timing and token
 usage. For a local Qwen client, import `run_model` and pass the same frozen
 evidence file. Use `score_predictions` to score its predictions on those IDs.
 Use score_faithfulness with the shared RT7 RAGAS judge to score cited answers.
+
+## GA5 HTTP API
+
+Install the project requirements, place the QASPER dev and test JSON files in
+`data/raw/`, and run this from the repository root:
+
+```powershell
+python -m uvicorn api.main:app --port 8000
+```
+
+Open the interactive docs at <http://localhost:8000/docs>.
+
+- `GET /health` returns the number of indexed papers.
+- `GET /papers?split=dev&limit=5` lists paper IDs and titles.
+- `POST /ask` accepts JSON with `paper_id` and `question`. It returns the
+  agent result and elapsed seconds. Invalid requests return 422, unknown
+  paper IDs return 404, and valid requests return 503 until the agent is available.

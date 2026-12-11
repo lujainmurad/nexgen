@@ -7,3 +7,5 @@ scikit-learn
 matplotlib
 openai>=1.40
 mcp>=1,<2
+fastapi
+uvicorn
