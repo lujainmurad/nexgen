@@ -1,0 +1,9 @@
+.git
+data/raw
+data/processed/*train*
+data/uploads
+notebooks
+figures
+results
+**/__pycache__
+.env

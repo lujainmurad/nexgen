@@ -139,7 +139,22 @@ def hybrid() -> HybridRetriever:
                                   config.RRF_WEIGHTS)
     return _HYBRID
 
+EXTRA: dict[str, HybridRetriever] = {}       # uploaded papers: one small hybrid index each
+import threading
+LOCK = threading.RLock()                     # the web server's threads share the CPU models through this lock
+
+
+def add_paper(paper_id: str, paragraphs: pd.DataFrame) -> None:
+    """Index one more paper (an uploaded PDF) with the same settings and the same dense model."""
+    import config
+    with LOCK:
+        dense = DenseRetriever(paragraphs, model=hybrid().dense.model, query_prefix=config.QUERY_PREFIX,
+                               passage_prefix=config.PASSAGE_PREFIX)
+    EXTRA[paper_id] = HybridRetriever(paragraphs, dense, config.BM25_K1, config.BM25_B, config.BM25_STEM,
+                                      config.RRF_K, config.RRF_WEIGHTS)
+
+
 def retrieve(paper_id: str, query: str, k: int | None = None) -> list[dict]:
     """The final retrieve() (AA4). Same inputs and outputs as the stub."""
     import config
-    return hybrid()(paper_id, query, k or config.RETRIEVE_K)
+    return (EXTRA.get(paper_id) or hybrid())(paper_id, query, k or config.RETRIEVE_K)

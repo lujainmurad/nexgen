@@ -12,7 +12,6 @@ import argparse
 import json
 import importlib
 import os
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -35,7 +34,7 @@ def lock_models() -> None:
     if _LOCKED:                                        # once per process, however often main() runs
         return
     _LOCKED = True
-    lock = threading.Lock()
+    lock = importlib.import_module("retrieval").LOCK
     for mod, fn in [("retrieval", "retrieve"), ("rerank", "rerank"), ("verify", "verify")]:
         module = importlib.import_module(mod)
         def locked(*a, _f=getattr(module, fn), **k):

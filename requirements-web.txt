@@ -1,0 +1,14 @@
+# What the web server needs (requirements.txt also has the notebook, evaluation and MCP packages).
+rank_bm25
+faiss-cpu
+sentence-transformers
+pandas
+pyarrow
+scikit-learn
+openai>=1.40
+langgraph
+fastapi
+uvicorn
+python-multipart
+pymupdf
+datasets                  # only if the official QASPER download is down
