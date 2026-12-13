@@ -112,6 +112,29 @@ Paragraphs:
 Return JSON: {{"answer": "<answer, or Unanswerable>", "citations": ["P1"]}}"""
 
 
+# Before saying "the paper does not answer this", read the whole paper once. On dev, the reader had been shown
+# the gold paragraph in 112 of the 138 answerable questions v2 refused, and retrieval had missed it in 14 more:
+# the full text, in order, gives the model each paragraph with its context (definitions, the setup, the tables).
+PAPER_READ_PROMPT = """Below is the full text of one research paper, paragraph by paragraph, numbered P1, P2, ...
+Answer the question using ONLY this paper. Most questions about a paper are answered somewhere in it: the answer
+may be stated directly, follow from what the paper says, or be only partly there; answer in all of these cases.
+For a yes/no question, answer Yes or No whenever the paper describes what the question asks about.
+
+Give the answer in the form the question needs:
+- a yes/no question: exactly Yes or No;
+- a name, number, dataset, metric, method or list: the shortest phrase copied from the paper, items separated by commas;
+- a question that needs explaining (how, why, what does it do or show): one sentence in the paper's own words.
+Cite the paragraphs you used (at most 3), as P1, P2, ...
+Answer exactly Unanswerable only if the paper does not contain the information the question asks for.
+
+Question: {question}
+Paper:
+{paragraphs}
+
+Return JSON: {{"answer": "<answer, or Unanswerable>", "citations": ["P1"]}}"""
+MAX_PAPER_CHARS = 300_000        # about 75k tokens; longer uploads are cut at this length
+
+
 ANSWER_PROMPT = """Answer the question using only the numbered paragraphs from the paper.
 If they do not contain the answer, answer exactly: Unanswerable.
 For a yes/no question answer exactly Yes or No. Otherwise give the shortest answer, copied from the paper where possible.
@@ -253,10 +276,11 @@ def build_agent(retrieve: Callable, rerank: Callable, classify: Callable, answer
 
 
 def build_agent_v2(retrieve: Callable, rerank: Callable, classify: Callable, verify: Callable, llm_json: Callable,
-                   top_n: int = 5, max_retries: int = 2, **_unused):
+                   top_n: int = 5, max_retries: int = 2, paper: Callable | None = None, **_unused):
     """v2 workflow: classify -> retrieve -> rerank -> read -> verify, or -> requery -> retrieve (up to max_retries),
-    then abstain. One LLM call per round ("read") decides between answering and searching again, so the
-    sufficiency check and the answer can no longer disagree. Same state, same outputs as v1."""
+    then read_paper (the whole paper, when `paper` is given) -> verify or abstain. One LLM call per round ("read")
+    decides between answering and searching again, so the sufficiency check and the answer can no longer
+    disagree. Same state, same outputs as v1."""
 
     def classify_node(s: AgentState) -> AgentState:
         c = classify(s["question"])
@@ -293,7 +317,25 @@ def build_agent_v2(retrieve: Callable, rerank: Callable, classify: Callable, ver
     def route(s: AgentState) -> str:
         if s["sufficient"]:
             return "verify"
-        return "requery" if s["retries"] < max_retries else "abstain"
+        if s["retries"] < max_retries:
+            return "requery"
+        return "read_paper" if paper is not None else "abstain"
+
+    def read_paper_node(s: AgentState) -> AgentState:
+        paras, size = [], 0
+        for p in paper(s["paper_id"]):
+            size += len(p["text"])
+            if size > MAX_PAPER_CHARS:
+                break
+            paras.append(p)
+        parsed = parse_answer(llm_json(PAPER_READ_PROMPT.format(question=s["question"], paragraphs=numbered(paras))), paras)
+        if declined(parsed):
+            return {"sufficient": False, "trace": s["trace"] + [f"read paper: not found in {len(paras)} paragraphs"]}
+        cited = parsed["cited_ids"] or [p["para_id"] for p in s["evidence"][:1]]
+        have = {p["para_id"] for p in s["evidence"]}
+        evidence = s["evidence"] + [p for p in paras if p["para_id"] in cited and p["para_id"] not in have]
+        return {"sufficient": True, "answer": parsed["answer"], "cited_ids": cited, "evidence": evidence,
+                "abstained": False, "trace": s["trace"] + [f"read paper: answer {parsed['answer'][:120]!r}"]}
 
     def requery_node(s: AgentState) -> AgentState:
         return {"query": s.get("next_query") or s["question"], "retries": s["retries"] + 1, "trace": s["trace"] + ["rewrite"]}
@@ -313,13 +355,17 @@ def build_agent_v2(retrieve: Callable, rerank: Callable, classify: Callable, ver
 
     g = StateGraph(AgentState)
     for name, fn in [("classify", classify_node), ("retrieve", retrieve_node), ("rerank", rerank_node),
-                     ("read", read_node), ("requery", requery_node), ("verify", verify_node), ("abstain", abstain_node)]:
+                     ("read", read_node), ("requery", requery_node), ("read_paper", read_paper_node),
+                     ("verify", verify_node), ("abstain", abstain_node)]:
         g.add_node(name, fn)
     g.add_edge(START, "classify")
     g.add_edge("classify", "retrieve")
     g.add_edge("retrieve", "rerank")
     g.add_edge("rerank", "read")
-    g.add_conditional_edges("read", route, {"verify": "verify", "requery": "requery", "abstain": "abstain"})
+    g.add_conditional_edges("read", route, {"verify": "verify", "requery": "requery", "read_paper": "read_paper",
+                                            "abstain": "abstain"})
+    g.add_conditional_edges("read_paper", lambda s: "verify" if s["sufficient"] else "abstain",
+                            {"verify": "verify", "abstain": "abstain"})
     g.add_edge("requery", "retrieve")
     g.add_edge("verify", END)
     g.add_edge("abstain", END)
@@ -351,10 +397,15 @@ def get_agent():
         if "classify" in config.USE_STUBS:        # no classifier (optional extension): general answer prompt
             m["classify"] = lambda question: {"type": None, "probs": {}}
         threshold = config.ABSTAIN_THRESHOLD if config.ABSTAIN_THRESHOLD is not None else float("-inf")
-        build = build_agent_v2 if getattr(config, "AGENT_VERSION", 1) == 2 else build_agent
-        _AGENT = build(**m, llm_json=llm.json, confident=lambda s: s["top_score"] >= threshold,
-                       top_n=config.TOP_N, max_retries=config.MAX_RETRIES, llm_judge=config.LLM_JUDGE,
-                       give_up=config.GIVE_UP, rescue=getattr(config, "RESCUE", False))
+        if getattr(config, "AGENT_VERSION", 1) == 2:
+            paper = (importlib.import_module("retrieval").paper_paragraphs
+                     if getattr(config, "READ_PAPER", False) and "retrieve" not in config.USE_STUBS else None)
+            _AGENT = build_agent_v2(**m, llm_json=llm.json, top_n=config.TOP_N, max_retries=config.MAX_RETRIES,
+                                    paper=paper)
+        else:
+            _AGENT = build_agent(**m, llm_json=llm.json, confident=lambda s: s["top_score"] >= threshold,
+                                 top_n=config.TOP_N, max_retries=config.MAX_RETRIES, llm_judge=config.LLM_JUDGE,
+                                 give_up=config.GIVE_UP, rescue=getattr(config, "RESCUE", False))
     return _AGENT
 
 

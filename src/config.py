@@ -18,6 +18,7 @@ LLM_JUDGE = True                                         # rule 2 of the suffici
 GIVE_UP = "abstain"                                      # after MAX_RETRIES rewrites the judge still says no: "abstain" or "generate"
 AGENT_VERSION = int(os.environ.get("NEXGEN_AGENT", 1))   # 1: judge + writer (frozen v1); 2: one "read" call answers or asks for a new search
 RESCUE = True                                            # v1: re-ask the writer with the judge's reason when it declines evidence the judge accepted
+READ_PAPER = True                                        # v2: read the whole paper once before abstaining (agent.PAPER_READ_PROMPT)
 LLM_PROVIDER, LLM_MODEL = "gemini", "gemini-3.5-flash-lite"  # the model of the plain RAG baseline (B8)
 OPEN_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 VERIFY_MODEL = "cross-encoder/nli-deberta-v3-base"        # RT8

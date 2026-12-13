@@ -154,6 +154,13 @@ def add_paper(paper_id: str, paragraphs: pd.DataFrame) -> None:
                                       config.RRF_K, config.RRF_WEIGHTS)
 
 
+def paper_paragraphs(paper_id: str) -> list[dict]:
+    """Every paragraph of one paper in reading order (figure and table captions last): the agent reads the
+    whole paper once before it says the paper does not answer a question."""
+    h = EXTRA.get(paper_id) or hybrid()
+    return [{"para_id": pid, "text": h.text[pid], "section": h.section[pid]} for pid in h.bm25.by_paper[paper_id][0]]
+
+
 def retrieve(paper_id: str, query: str, k: int | None = None) -> list[dict]:
     """The final retrieve() (AA4). Same inputs and outputs as the stub."""
     import config

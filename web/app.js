@@ -169,11 +169,13 @@ function stepText(s) {
   if ((x = m(/^rerank: top score ([-\d.]+), (\d+) paragraphs \((\d+) new\)/))) return `Ranked the best paragraphs (${x[3]} new, ${x[2]} in view)`;
   if ((x = m(/^read: answer (.*)$/))) return "Found the answer in the paragraphs";
   if (s.startsWith("read: not found")) return "Not there yet, so it rewrote the search";
+  if (s.startsWith("read paper: answer")) return "Read the whole paper and found the answer";
+  if ((x = m(/^read paper: not found in (\d+) paragraphs/))) return `Read the whole paper (${x[1]} paragraphs): it does not say`;
   if ((x = m(/^judge: LLM says (\w+)/))) return x[1] === "True" ? "Judged the paragraphs sufficient" : "Judged the paragraphs insufficient";
   if (s === "rewrite") return "Rewrote the search query";
   if (s.startsWith("verify: supported=True")) return "Checked the answer against the cited text: supported";
   if (s.startsWith("verify: supported=False")) return "Checked the answer against the cited text: not confirmed";
-  if (s === "abstain" || s.includes("declined")) return "No paragraph answers the question";
+  if (s === "abstain" || s.includes("declined")) return "The paper does not answer the question";
   if (s.startsWith("classify")) return "Read the question";
   if (s.startsWith("rescue")) return "Took a second look at the paragraphs";
   return s;
@@ -204,7 +206,7 @@ function answerEl(r, live = false) {
     : r.supported === true ? `<span class="pill ok">✓ Supported by the cited text</span>`
     : r.supported === false ? `<span class="pill warn">! Checker could not confirm it; read the evidence</span>` : "";
   const meta = `<span class="pill meta">${r.seconds ?? "–"} s${r.retries ? ` · ${r.retries} new search${r.retries > 1 ? "es" : ""}` : ""}</span>`;
-  d.innerHTML = `<div class="answer ${r.abstained ? "abstained" : ""}">${r.abstained ? "The paper does not answer this. No paragraph I found states it." : esc(r.answer)} ${cites}</div>
+  d.innerHTML = `<div class="answer ${r.abstained ? "abstained" : ""}">${r.abstained ? "The paper does not answer this. I searched it and then read it in full." : esc(r.answer)} ${cites}</div>
     <div class="pills">${status}${meta}</div>
     ${r.evidence.length ? `<div class="evidence">${r.evidence.map((e, i) => `<button class="ev" data-id="${esc(e.para_id)}">
        <div class="h"><span class="cite">${i + 1}</span>${esc(e.section || "")}</div>${highlight(e.text.length > 420 ? e.text.slice(0, 420) + "…" : e.text, r.answer)}</button>`).join("")}</div>` : ""}
