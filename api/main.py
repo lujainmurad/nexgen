@@ -8,6 +8,7 @@ Settings (environment variables, all optional except the key):
     NEXGEN_RATE           questions per visitor per hour (default 30)
     NEXGEN_DAILY_LIMIT    questions per day for the whole site, a spending cap (default 400)
     NEXGEN_MAX_MB         largest PDF accepted (default 25)
+    NEXGEN_AGENT          2 (default here: the v2.2 agent, test Answer F1 57.87) or 1 (the frozen v1 agent)
 
 GA5's original endpoints (/health, /papers, /ask) still work as before."""
 from __future__ import annotations
@@ -31,6 +32,7 @@ from pydantic import BaseModel, StringConstraints
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 os.chdir(ROOT)                                             # config.py paths are relative to the repo
+os.environ.setdefault("NEXGEN_AGENT", "2")                 # the web app serves the best agent; run_test keeps v1 as default
 
 PASSWORD = os.environ.get("APP_PASSWORD", "")
 RATE = int(os.environ.get("NEXGEN_RATE", "30"))
