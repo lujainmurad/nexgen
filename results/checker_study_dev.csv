@@ -1,0 +1,7 @@
+,AUC,supported at 0.5,supported when correct,supported when wrong
+now: question? answer.,0.459,0.313,0.3,0.325
+answer alone,0.438,0.247,0.213,0.278
+"The answer to ""question"" is answer.",0.493,0.314,0.336,0.295
+answer words in the cited text >= 0.6,0.472,0.888,0.844,0.929
+answer words in the cited text >= 0.8,0.472,0.871,0.836,0.903
+answer words in the cited text >= 1.0,0.472,0.842,0.818,0.865
