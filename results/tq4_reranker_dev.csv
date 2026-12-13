@@ -1,0 +1,4 @@
+,Recall@1,Recall@3,Recall@5,MRR
+hybrid order (no reranker),0.2524,0.4973,0.6241,0.4195
+pretrained MiniLM,0.3391,0.597,0.7021,0.5016
+fine-tuned MiniLM (LH13),0.3803,0.6306,0.7313,0.5345

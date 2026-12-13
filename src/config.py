@@ -7,9 +7,9 @@ RRF_K = 60
 RRF_WEIGHTS = None                                       # TQ1: e.g. (0.4, 0.6) for (BM25, dense); None = equal
 DENSE_INDEX = f"data/processed/dense_devtest_{DENSE_MODEL.split('/')[-1]}"  # AA4: saved index; a new model gets a new file
 RETRIEVE_K = 20                                          # candidates passed to the reranker
-RERANKER = "cross-encoder/ms-marco-MiniLM-L6-v2"         # TQ2 compares, LH13 fine-tunes, TQ4 picks
+RERANKER = "checkpoints/reranker-final"                  # LH13 fine-tuned MiniLM, kept at TQ4; copy it from Drive 07_Models/reranker-final
 TOP_N = 5                                                # passages shown to the LLM
-ABSTAIN_THRESHOLD = None                                 # LH5 sets this on dev; re-tune if RERANKER changes
+ABSTAIN_THRESHOLD = 0.047                                # LH5 on dev, for the fine-tuned reranker's scores; re-tune if RERANKER changes
 MAX_RETRIES = 2
 LLM_JUDGE = True                                         # rule 2 of the sufficiency check (LH5 compares)
 LLM_PROVIDER, LLM_MODEL = "gemini", "gemini-3.5-flash-lite"  # the model of the plain RAG baseline (B8)
