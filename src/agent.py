@@ -24,6 +24,7 @@ class AgentState(TypedDict, total=False):
     top_score: float
     sufficient: bool
     judge_reason: str
+    next_query: str
     answer: str
     cited_ids: list[str]
     abstained: bool
@@ -48,6 +49,44 @@ Previous query: {query}
 Return JSON: {{"query": "<new query>"}}"""
 
 
+RESCUE_PROMPT = """You answer questions about one research paper, using ONLY the numbered paragraphs below.
+If the question is yes/no, answer exactly Yes or No. Otherwise give the shortest answer, copied from the paragraphs where possible.
+A first reader checked these paragraphs and says they answer the question: "{reason}"
+Read them again and give that answer. Answer exactly Unanswerable only if the paragraphs truly say nothing about it.
+Cite every paragraph you used, as P1, P2, ...
+
+Question: {question}
+Paragraphs:
+{paragraphs}
+
+Return JSON: {{"answer": "<answer>", "citations": ["P1"]}}"""
+
+# v2: one call reads the evidence and either answers or asks for a better search. In v1 the judge and the
+# writer were two calls that disagreed: on test, the writer refused 234 questions the judge had accepted,
+# and 208 of them do have an answer (LH10). One reader means one decision.
+READ_PROMPT = """You answer a question about one research paper, using ONLY the numbered paragraphs below.
+
+First look for the sentences that answer the question. The answer may be stated directly, follow from what the
+paragraphs say, or be only partly there: answer in all of these cases. For a yes/no question, answer Yes or No
+whenever the paragraphs describe what the question asks about.
+
+Give the answer in the form the question needs:
+- a yes/no question: exactly Yes or No;
+- a name, number, dataset, metric, method or list: the shortest phrase copied from the paragraphs, items separated by commas;
+- a question that needs explaining (how, why, what does it do or show): one sentence in the paper's own words.
+Cite every paragraph you used, as P1, P2, ...
+
+Only if no paragraph is about what the question asks, set "found" to false and write a better search query
+for this paper instead: spell out abbreviations and add likely synonyms.
+
+Question: {question}
+Paragraphs:
+{paragraphs}
+
+Return JSON, either {{"found": true, "answer": "<answer>", "citations": ["P1"]}}
+or {{"found": false, "query": "<new search query>"}}"""
+
+
 ANSWER_PROMPT = """Answer the question using only the numbered paragraphs from the paper.
 If they do not contain the answer, answer exactly: Unanswerable.
 For a yes/no question answer exactly Yes or No. Otherwise give the shortest answer, copied from the paper where possible.
@@ -66,6 +105,20 @@ def claim(question: str, answer: str) -> str:
     return answer if len(answer.split()) >= 6 else f"{question.strip().rstrip('?')}? {answer.strip()}."
 
 
+def declined(out: dict) -> bool:
+    return out["answer"].strip().lower().rstrip(".") in ("unanswerable", "")
+
+
+def parse_answer(out: dict, passages: list[dict]) -> dict:
+    """An LLM reply {"answer", "citations"} -> {"answer", "cited_ids"}; any citation with a number in it counts."""
+    text = str(out.get("answer", "") if isinstance(out, dict) else "").strip().strip('"').strip()
+    first = text.split()[0].strip(".,!").lower() if text else ""
+    if first in ("yes", "no") and len(text.split()) <= 3:
+        text = first.capitalize()
+    nums = {int(n) for c in (out.get("citations") or [] if isinstance(out, dict) else []) for n in re.findall(r"\d+", str(c))}
+    return {"answer": text, "cited_ids": [passages[n - 1]["para_id"] for n in sorted(nums) if 1 <= n <= len(passages)]}
+
+
 def simple_answer(llm_json: Callable) -> Callable:
     """The plain prompt from B8, used until Ghalib's generate.answer() lands (GA1)."""
     def answer(question: str, passages: list[dict], answer_type: str | None = None) -> dict:
@@ -78,13 +131,15 @@ def simple_answer(llm_json: Callable) -> Callable:
 
 def build_agent(retrieve: Callable, rerank: Callable, classify: Callable, answer: Callable, verify: Callable,
                 llm_json: Callable, confident: Callable, top_n: int = 5, max_retries: int = 2,
-                llm_judge: bool = True, give_up: str = "abstain"):
+                llm_judge: bool = True, give_up: str = "abstain", rescue: bool = False):
     """Sufficiency check from the action plan: rule 1, confident(state), is the top reranker score
     against ABSTAIN_THRESHOLD; rule 2 is the LLM's confirmation. llm_judge=False skips rule 2
     (for LH5's comparison of the two rules). A retry adds the new search's best paragraphs that
     were not shown yet, so the judge and the writer see new evidence (5, then 10, then 15).
     give_up is where the agent goes when the judge still says no after max_retries rewrites:
-    "abstain", or "generate" to let the writer try with all the evidence (it can still decline)."""
+    "abstain", or "generate" to let the writer try with all the evidence (it can still decline).
+    rescue=True: when the judge accepted the evidence but the writer still declines, ask the writer once more,
+    with the judge's reason (on full dev: Answer F1 45.6 -> 47.3, abstention precision 0.16 -> 0.22)."""
 
     def classify_node(s: AgentState) -> AgentState:
         c = classify(s["question"])           # type None when the optional classifier isn't built
@@ -125,12 +180,17 @@ def build_agent(retrieve: Callable, rerank: Callable, classify: Callable, answer
 
     def generate_node(s: AgentState) -> AgentState:
         out = answer(s["question"], s["evidence"], s.get("question_type"))
-        if out["answer"].strip().lower().rstrip(".") == "unanswerable":   # the writer itself declined
+        steps = []
+        if declined(out) and rescue and llm_judge and s.get("sufficient"):   # the judge said yes, the writer no
+            steps = ["generate: declined", "rescue"]
+            out = parse_answer(llm_json(RESCUE_PROMPT.format(reason=s.get("judge_reason", ""), question=s["question"],
+                                                             paragraphs=numbered(s["evidence"]))), s["evidence"])
+        if declined(out):                                  # the writer itself declined
             return {"answer": "Unanswerable", "cited_ids": [], "abstained": True,
-                    "trace": s["trace"] + ["generate: declined"]}
+                    "trace": s["trace"] + (steps + ["rescue: still declined"] if steps else ["generate: declined"])}
         cited = [pid for pid in out["cited_ids"] if pid in {p["para_id"] for p in s["evidence"]}]
         return {"answer": out["answer"], "cited_ids": cited or [s["evidence"][0]["para_id"]], "abstained": False,
-                "trace": s["trace"] + ["generate"]}
+                "trace": s["trace"] + (steps + ["rescue: answered"] if steps else ["generate"])}
 
     def verify_node(s: AgentState) -> AgentState:
         cited = [p for p in s["evidence"] if p["para_id"] in s["cited_ids"]]
@@ -154,6 +214,72 @@ def build_agent(retrieve: Callable, rerank: Callable, classify: Callable, answer
     g.add_edge("rewrite", "retrieve")
     g.add_conditional_edges("generate", lambda s: "end" if s["abstained"] else "verify",
                             {"end": END, "verify": "verify"})
+    g.add_edge("verify", END)
+    g.add_edge("abstain", END)
+    return g.compile()
+
+
+def build_agent_v2(retrieve: Callable, rerank: Callable, classify: Callable, verify: Callable, llm_json: Callable,
+                   top_n: int = 5, max_retries: int = 2, **_unused):
+    """v2 workflow: classify -> retrieve -> rerank -> read -> verify, or -> requery -> retrieve (up to max_retries),
+    then abstain. One LLM call per round ("read") decides between answering and searching again, so the
+    sufficiency check and the answer can no longer disagree. Same state, same outputs as v1."""
+
+    def classify_node(s: AgentState) -> AgentState:
+        c = classify(s["question"])
+        return {"question_type": c["type"], "retries": 0, "trace": [f"classify: {c['type'] or 'no classifier'}"]}
+
+    def retrieve_node(s: AgentState) -> AgentState:
+        query = s.get("query") or s["question"]
+        return {"query": query, "candidates": retrieve(s["paper_id"], query), "trace": s["trace"] + [f"retrieve: {query}"]}
+
+    def rerank_node(s: AgentState) -> AgentState:
+        seen = {p["para_id"] for p in s.get("evidence", [])}
+        new = rerank(s["question"], [p for p in s["candidates"] if p["para_id"] not in seen], top_n)
+        evidence = sorted(s.get("evidence", []) + new, key=lambda p: p["rerank_score"], reverse=True)
+        top = evidence[0]["rerank_score"] if evidence else float("-inf")
+        return {"evidence": evidence, "top_score": top,
+                "trace": s["trace"] + [f"rerank: top score {top:.3f}, {len(evidence)} paragraphs ({len(new)} new)"]}
+
+    def read_node(s: AgentState) -> AgentState:
+        if not s["evidence"]:
+            return {"sufficient": False, "trace": s["trace"] + ["read: no paragraphs"]}
+        out = llm_json(READ_PROMPT.format(question=s["question"], paragraphs=numbered(s["evidence"])))
+        parsed = parse_answer(out, s["evidence"])
+        if out.get("found") is not False and not declined(parsed):
+            cited = parsed["cited_ids"] or [s["evidence"][0]["para_id"]]
+            return {"sufficient": True, "answer": parsed["answer"], "cited_ids": cited, "abstained": False,
+                    "trace": s["trace"] + [f"read: answer {parsed['answer'][:120]!r}"]}
+        query = str(out.get("query") or "").strip() or s["question"]
+        return {"sufficient": False, "next_query": query, "trace": s["trace"] + ["read: not found"]}
+
+    def route(s: AgentState) -> str:
+        if s["sufficient"]:
+            return "verify"
+        return "requery" if s["retries"] < max_retries else "abstain"
+
+    def requery_node(s: AgentState) -> AgentState:
+        return {"query": s.get("next_query") or s["question"], "retries": s["retries"] + 1, "trace": s["trace"] + ["rewrite"]}
+
+    def verify_node(s: AgentState) -> AgentState:
+        cited = [p for p in s["evidence"] if p["para_id"] in s["cited_ids"]]
+        v = verify(claim(s["question"], s["answer"]), cited)
+        return {"supported": bool(v["supported"]), "support_score": float(v["score"]),
+                "trace": s["trace"] + [f"verify: supported={v['supported']}"]}
+
+    def abstain_node(s: AgentState) -> AgentState:
+        return {"answer": "Unanswerable", "cited_ids": [], "abstained": True, "trace": s["trace"] + ["abstain"]}
+
+    g = StateGraph(AgentState)
+    for name, fn in [("classify", classify_node), ("retrieve", retrieve_node), ("rerank", rerank_node),
+                     ("read", read_node), ("requery", requery_node), ("verify", verify_node), ("abstain", abstain_node)]:
+        g.add_node(name, fn)
+    g.add_edge(START, "classify")
+    g.add_edge("classify", "retrieve")
+    g.add_edge("retrieve", "rerank")
+    g.add_edge("rerank", "read")
+    g.add_conditional_edges("read", route, {"verify": "verify", "requery": "requery", "abstain": "abstain"})
+    g.add_edge("requery", "retrieve")
     g.add_edge("verify", END)
     g.add_edge("abstain", END)
     return g.compile()
@@ -184,9 +310,10 @@ def get_agent():
         if "classify" in config.USE_STUBS:        # no classifier (optional extension): general answer prompt
             m["classify"] = lambda question: {"type": None, "probs": {}}
         threshold = config.ABSTAIN_THRESHOLD if config.ABSTAIN_THRESHOLD is not None else float("-inf")
-        _AGENT = build_agent(**m, llm_json=llm.json, confident=lambda s: s["top_score"] >= threshold,
-                             top_n=config.TOP_N, max_retries=config.MAX_RETRIES, llm_judge=config.LLM_JUDGE,
-                             give_up=config.GIVE_UP)
+        build = build_agent_v2 if getattr(config, "AGENT_VERSION", 1) == 2 else build_agent
+        _AGENT = build(**m, llm_json=llm.json, confident=lambda s: s["top_score"] >= threshold,
+                       top_n=config.TOP_N, max_retries=config.MAX_RETRIES, llm_judge=config.LLM_JUDGE,
+                       give_up=config.GIVE_UP, rescue=getattr(config, "RESCUE", False))
     return _AGENT
 
 
