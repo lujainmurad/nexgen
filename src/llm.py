@@ -21,6 +21,8 @@ class LLM:
     def __init__(self, provider: str, model: str, temperature: float = 0.0, max_tokens: int = 400):
         base_url, key_env = PROVIDERS[provider]
         api_key = os.environ.get(key_env, "") if key_env else "not-needed"
+        if not api_key:
+            raise RuntimeError(f"{key_env} is not set: add it as an environment variable or a hosting secret")
         # The client's default is a 600 s wait per request plus 2 hidden retries: one hung request could stall a
         # question (or a web visitor) for 10+ minutes. 60 s per try, and the loop below does the retrying.
         self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=60, max_retries=0)
@@ -37,8 +39,11 @@ class LLM:
                                                         messages=[{"role": "user", "content": prompt}])
                 self.seconds += time.time() - start
                 break
-            except Exception:
-                if attempt == 5:
+            except Exception as e:
+                # Retry only what can pass on a second try: rate limits (429), timeouts, 5xx, dropped
+                # connections. A 4xx such as 403 (billing, a bad key) fails the same way every time.
+                status = getattr(e, "status_code", None)
+                if attempt == 5 or (status is not None and 400 <= status < 500 and status not in (408, 409, 429)):
                     raise
                 time.sleep(min(60, 5 * 2 ** attempt))  # 5, 10, 20, 40, 60 s: outlasts the free tier's ~35 s retry delay
         self.calls += 1

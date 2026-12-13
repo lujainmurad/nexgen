@@ -13,6 +13,7 @@ GA5's original endpoints (/health, /papers, /ask) still work as before."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 import threading
@@ -168,6 +169,17 @@ def _result(s: dict, seconds: float) -> dict:
             "retries": s.get("retries", 0), "trace": s.get("trace", []), "seconds": round(seconds, 2)}
 
 
+def _public_error(e: Exception) -> str:
+    """What a visitor sees when answering fails; the full error goes to the server log for the owner."""
+    logging.getLogger("nexgen").exception("answering failed")
+    status = getattr(e, "status_code", None)
+    if status in (401, 403):
+        return "The language model refused the request: the server's API key or its billing needs attention."
+    if status == 429:
+        return "The language model is busy right now (rate limit). Please try again in a minute."
+    return "Something went wrong while answering. Please try again."
+
+
 def _check(q: Question, request: Request):
     ready()
     import papers
@@ -181,7 +193,10 @@ def api_ask(q: Question, request: Request):
     _check(q, request)
     import agent
     started = time.perf_counter()
-    s = agent.get_agent().invoke({"paper_id": q.paper_id, "question": q.question})
+    try:
+        s = agent.get_agent().invoke({"paper_id": q.paper_id, "question": q.question})
+    except Exception as e:
+        raise HTTPException(502, _public_error(e))
     return _result(s, time.perf_counter() - started)
 
 
@@ -201,7 +216,7 @@ def api_ask_stream(q: Question, request: Request):
                 shown = len(state.get("trace", []))
             yield f"event: answer\ndata: {json.dumps(_result(last, time.perf_counter() - started))}\n\n"
         except Exception as e:
-            yield f"event: error\ndata: {json.dumps(f'{type(e).__name__}: {e}')}\n\n"
+            yield f"event: error\ndata: {json.dumps(_public_error(e))}\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
