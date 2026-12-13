@@ -1,0 +1,7 @@
+cause,questions,share %,seconds,llm_calls
+ok,895,61.7,2.68,2.35
+declined by the answer writer,208,14.3,3.17,2.94
+declined: LLM judge said no,128,8.8,5.28,5.0
+"wrong answer, evidence missed",114,7.9,2.2,2.19
+"wrong answer, evidence found",96,6.6,2.49,2.4
+answered an unanswerable question,10,0.7,2.56,2.2

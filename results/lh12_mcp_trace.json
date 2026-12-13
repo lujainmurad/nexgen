@@ -1,0 +1,54 @@
+[
+ {
+  "question_id": "9176d2ba1c638cdec334971c4c7f1bb959495a8e",
+  "question": "What are the source and target domains?",
+  "answer": "Book (B), DVDs (D), Electronics (E), and Kitchen (K)",
+  "abstained": false,
+  "trace": [
+   "classify: no classifier",
+   "retrieve: What are the source and target domains?",
+   "rerank: top score 2.106, 5 paragraphs (5 new)",
+   "judge: LLM says True: The paragraphs identify the source and target domains as being chosen from the Amazon benchmark domains (Book, DVDs, Electronics, and Kitchen) for cross-domain sentiment classification tasks.",
+   "generate",
+   "verify: supported=False"
+  ],
+  "mcp_matches_local_retrieval": true
+ },
+ {
+  "question_id": "77c34f1033702278f7f044806c1eba0c6ecb8b04",
+  "question": "Do they report results only on English data?",
+  "answer": "Unanswerable",
+  "abstained": true,
+  "trace": [
+   "classify: no classifier",
+   "retrieve: Do they report results only on English data?",
+   "rerank: top score 1.002, 5 paragraphs (5 new)",
+   "judge: LLM says False: The paragraphs do not mention the language or languages of the data used in the evaluation.",
+   "rewrite",
+   "retrieve: Do the authors evaluate their models exclusively on English language datasets, or do they include multilingual, cross-lingual, or other non-English data in their results?",
+   "rerank: top score 1.002, 10 paragraphs (5 new)",
+   "judge: LLM says False: The provided paragraphs discuss evaluation setups, datasets, and results, but they do not mention whether the data used is exclusively in English.",
+   "rewrite",
+   "retrieve: Do the authors present experimental results using only English data, or do they include multilingual, cross-lingual, non-English datasets, other languages, or foreign language evaluation data?",
+   "rerank: top score 1.002, 15 paragraphs (5 new)",
+   "judge: LLM says False: The provided paragraphs do not contain information about whether the evaluated data is exclusively in English or includes other languages.",
+   "abstain"
+  ],
+  "mcp_matches_local_retrieval": true
+ },
+ {
+  "question_id": "a2015f02dfb376bf9b218d1c897018f4e70424d7",
+  "question": "How large is the collection of COVID-19 literature?",
+  "answer": "over 45,000 scholarly articles, including over 33,000 with full text",
+  "abstained": false,
+  "trace": [
+   "classify: no classifier",
+   "retrieve: How large is the collection of COVID-19 literature?",
+   "rerank: top score 3.577, 5 paragraphs (5 new)",
+   "judge: LLM says True: The paragraphs state that the CORD-19 dataset contains over 45,000 scholarly articles, including over 33,000 with full text, about COVID-19 and related topics.",
+   "generate",
+   "verify: supported=False"
+  ],
+  "mcp_matches_local_retrieval": true
+ }
+]
