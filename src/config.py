@@ -17,4 +17,4 @@ OPEN_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 VERIFY_MODEL = "cross-encoder/nli-deberta-v3-base"        # RT8
 VERIFY_THRESHOLD = 0.5                                   # RT8 tunes it on dev_mini
 SEED = 42
-USE_STUBS = ("rerank", "classify")                       # not on main yet, so served by stubs.py; remove each name when its module lands
+USE_STUBS = ("classify",)                                 # not on main yet, so served by stubs.py; remove each name when its module lands
