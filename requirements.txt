@@ -9,3 +9,7 @@ openai>=1.40
 mcp>=1,<2
 fastapi
 uvicorn
+langgraph
+langchain-mcp-adapters
+streamlit
+requests
