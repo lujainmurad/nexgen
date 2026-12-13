@@ -33,8 +33,9 @@ Drive access (for the fine-tuned reranker in `NexGen_Group9/07_Models/reranker-f
 1. **Library.** Search "table retrieval", open *Content-Based Table Retrieval for Web Queries*.
 2. **A fact:** "What loss function is used?" → *negative log-likelihood*. Click the citation chip: the reader opens on
    the paragraph, with the answer highlighted. Open "steps" to show search, rank, read, verify.
-3. **Yes/no:** "Does their method rely on the column headings of the table?" → *Yes*.
-   "Do they use the unstructured text on the webpage that was the source of the table?" → *No*.
+3. **Yes/no:** "Do they use the unstructured text on the webpage that was the source of the table?" → *No*, citing
+   the paragraph that says they focus on table content instead of surrounding text. (Skip "Does their method rely on
+   the column headings?": the answer, Yes, is right, but it cites loosely related paragraphs and shows as unverified.)
 4. **Refusal:** "How are the tables extracted from the HTML?" → the paper does not say (all annotators agree). Steps
    show two rewritten searches, then the whole-paper read, then the refusal: it refuses only after reading everything.
 5. **A list:** paper *Evaluating the Cross-Lingual Effectiveness of Massively Multilingual Neural Machine Translation*,
@@ -44,9 +45,14 @@ Drive access (for the fine-tuned reranker in `NexGen_Group9/07_Models/reranker-f
 
 Backup questions that were also exactly right on test: paper *One Single Deep Bidirectional LSTM Network for Word Sense
 Disambiguation*: "How many layers does their model have?" (6 layers), "What metrics do they use?" (F-measure),
-"How long is their dataset?" (refuses; correct). Answers come from Gemini live, so try each once before recording.
+"How long is their dataset?" (refuses; correct). All eight questions above were run live on 13 Dec and checked by hand against the paper text: all correct.
+Answers come from Gemini live, so try each once before recording.
 
 ## What is left (for the final submission)
+
+Plain-language version for the supervisor: `docs/SUPERVISOR_UPDATE.md`. Slide prompt: `docs/SLIDES_PROMPT.md`.
+Full explanation for the team: `docs/TEAM_SUMMARY.md`.
+
 
 - **A permanent public site.** The Dockerfile and `deploy/huggingface/` are ready, but need a Hugging Face account and
   Space with the `GEMINI_API_KEY` secret; the Docker build has not been run yet. Tonight's demo runs from Colab.
