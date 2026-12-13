@@ -4,53 +4,51 @@ Nothing needs to be attached: every diagram and chart is drawn from the numbers 
 
 ---
 
-## The talk
+Make a 14-slide deck for a Samsung Innovation Campus (SIC) AI course capstone presentation.
 
-Make a 9-slide deck for a Samsung Innovation Campus (SIC) AI course capstone presentation.
+**Audience.** SIC instructors and student teams who know RAG, NLP and agentic AI.
 
-- **Audience:** SIC instructors and other student teams, all familiar with RAG, NLP and agentic AI.
-- **Length:** 5 minutes of talk. On slide 9 I stop and play a recorded demo video and talk over it; the demo is
-  not part of the 5 minutes.
-- **Purpose:** to explain the system's design and methodology in technical depth, as the engineers who built it.
-  It is a technical walk-through, not a product pitch: no marketing language, no "problem/solution" story, no
-  slide about team members or future work.
+**Timing.**
+- Slides 1–13 are a 5-minute talk, delivered fast.
+- On slide 14 I play a recorded demo video and talk over it. The demo is not part of the 5 minutes.
 
-## Style
+**Purpose.** A technical walk-through of the system's design and methodology, given by the engineers who built it.
+No marketing language, no problem/solution story, no slides about the team or future work.
 
-- Clean, technical and modern: light background, one accent colour (deep green), a monospace font for module and
-  model names.
+**Style.**
+- Clean, technical and modern: light background, one accent colour (deep green), monospace for module and model
+  names.
 - Mostly diagrams, small tables and labelled numbers; at most about 25 words of body text per slide.
-- No stock photos, no screenshots, no icons that carry no information.
-- Use every number, model name and setting exactly as given. Do not invent any figure, method, model or claim,
-  and do not add slides.
+- No stock photos, no screenshots.
 
-## Speaker notes
+**Accuracy.** Use every number, name and setting exactly as given. Do not invent any figure, method or claim, and do
+not add slides.
 
-- Put the script in each slide's speaker notes **word for word**. It is exactly what I will say; do not rewrite,
-  shorten or extend it.
-- Slides 1–8 total about 570 words: about 4.5 minutes of speech, which with slide changes and pauses fills 5 minutes. Slide 9 has a one-line transition, then untimed narration for the
-  video.
+**Speaker notes.** Put the script in each slide's speaker notes word for word: it is exactly what I will say. Do not
+rewrite, shorten or extend it.
 
 ---
 
-## Slide 1: Title and architecture (about 15 seconds)
+## Slide 1: System overview
 
 On the slide:
-- Title: "NexGen: an agentic RAG system for evidence-grounded QA over full research papers"
-- Subtitle: "Group 9 · Samsung Innovation Campus AI Course"
-- Below it, a one-line architecture strip:
-  `PDF / QASPER paper → paragraph index → hybrid retrieval → fine-tuned reranker → LangGraph agent (Gemini) → grounding check → cited answer or abstain`
-- A footer line: "Served via FastAPI + web UI and an MCP server"
+- Title: "NexGen: agentic RAG for evidence-grounded QA over full research papers"
+- Subtitle: "Group 9 · SIC AI Course"
+- An architecture strip:
+  `paper (QASPER or uploaded PDF) → section-aware paragraphs → BM25 + dense (FAISS) → RRF → fine-tuned cross-encoder → LangGraph agent (Gemini) → grounding check → cited answer or abstain`
+- A footer: "FastAPI + streaming web UI · MCP server · Docker on Google Cloud Run"
 
 Speaker notes:
-> "This is NexGen, an agentic RAG system that answers questions about a full research paper, cites its evidence
-> paragraphs, and abstains when the paper doesn't contain the answer. Here is the pipeline; I'll walk through each
-> stage."
+> "NexGen is an agentic RAG system that answers questions about a full research paper, cites the exact paragraphs
+> it used, and abstains when the paper doesn't contain the answer. This is the full pipeline. The paper is split
+> into section-aware paragraphs. We retrieve with BM25 and dense embeddings, fused by reciprocal rank fusion, and
+> rerank with a cross-encoder we fine-tuned. A LangGraph agent driven by Gemini then reads, re-searches or answers,
+> and every answer goes through a grounding check. It's served through FastAPI with a streaming web interface and an
+> MCP server. I'll go through each stage."
 
+## Slide 2: Data and preprocessing
 
-## Slide 2: Data and preprocessing (about 40 seconds)
-
-On the slide, left: a table "QASPER v0.3, official paper-level splits".
+On the slide, a table "QASPER v0.3, official paper-level splits":
 
 | split | papers | questions | text paragraphs | captions |
 |---|---|---|---|---|
@@ -58,176 +56,281 @@ On the slide, left: a table "QASPER v0.3, official paper-level splits".
 | dev | 281 | 1,005 | 13,266 | 1,929 |
 | test | 416 | 1,451 | 19,817 | 2,878 |
 
-On the right, four EDA findings, each with its design decision as "→":
-- "~47 paragraphs per paper (max 289) → retrieve, don't read everything"
-- "~4% of paragraphs exceed MiniLM's 256 word pieces → paragraph = retrieval unit"
-- "34.5% of answers need 2+ evidence paragraphs → pass the top 5, measure Recall@K"
-- "10.2% of evidence is in figure/table captions → index captions as paragraphs"
-
-A footer: "Answer types: extractive 51.8%, abstractive 24.2%, yes/no 13.9%, unanswerable 10.2%"
-
-Speaker notes:
-> "We use QASPER: about five thousand questions by NLP researchers over full papers, with evidence paragraphs marked
-> by annotators. We kept the official paper-level splits and verified there's no leakage. Papers are flattened into
-> section-aware paragraphs, and captions become paragraphs too, since ten percent of evidence sits in them. The EDA
-> drove the design: a paper has about forty-seven paragraphs, so we retrieve, and a third of answers need several
-> paragraphs, so the reader gets the top five."
-
-
-## Slide 3: Hybrid retrieval (about 35 seconds)
-
-On the slide:
-- A diagram: question → [BM25 (k1 = 1.5, b = 0.75, per-paper index)] and [all-MiniLM-L6-v2 → FAISS IndexFlatIP,
-  cosine, filtered to one paper] → Reciprocal Rank Fusion, score = Σ 1/(60 + rank) → top 20 paragraphs.
-- A small results table, "dev set, 923 questions with locatable evidence":
-
-| | R@1 | R@5 | R@20 | MRR |
-|---|---|---|---|---|
-| BM25 | 0.161 | 0.489 | 0.804 | 0.383 |
-| Dense (MiniLM) | 0.147 | 0.464 | 0.848 | 0.372 |
-| Hybrid (RRF) | 0.194 | 0.519 | 0.855 | 0.422 |
+Beside it, a "Quality checks" box:
+- no paper appears in two splits;
+- empty paragraphs dropped (328 in dev);
+- duplicate paragraphs removed (72 in dev);
+- 95% of dev evidence strings mapped to a paragraph (exact match, then fragment match);
+- dev_mini: 300 dev questions, stratified by answer type, for fast LLM experiments.
 
 Speaker notes:
-> "Retrieval is hybrid. BM25 catches exact terms like dataset names and metrics; MiniLM embeddings in a FAISS inner-
-> product index catch paraphrases, with an ID selector restricting search to the asked paper. Reciprocal Rank Fusion
-> combines them using ranks only, so no score calibration is needed. BM25 wins at the top, dense deeper down, and
-> fusion beats both at every cutoff. The top twenty go to the reranker."
+> "The data is QASPER: about five thousand questions written by NLP researchers who saw only the title and
+> abstract, answered by other researchers who read the full paper and marked the evidence paragraphs. We used the
+> official paper-level splits and verified that no paper appears in two of them. Each paper is flattened into one row
+> per paragraph with its section name, and figure and table captions become paragraphs too. We drop empty and
+> duplicate paragraphs, and map every gold evidence string back to a paragraph ID, by exact match and then by
+> fragment match for strings over forty characters. That locates ninety-five percent of the dev evidence. For quick
+> LLM experiments we built dev-mini: three hundred dev questions, stratified to keep the answer-type mix."
 
+## Slide 3: EDA → design decisions
 
-## Slide 4: Cross-encoder reranker, fine-tuned (about 40 seconds)
+On the slide, a four-row table "finding → decision":
+
+| Finding (dev) | Design decision |
+|---|---|
+| ~47 paragraphs per paper, max 289 | Retrieve within the paper; don't send every paper whole |
+| Median paragraph 91 word pieces; ~4% over MiniLM's 256 limit | The paragraph is the retrieval unit; no chunking |
+| 34.5% of answers need 2+ evidence paragraphs | The reader gets the top 5; report Recall@K at several K |
+| 10.2% of evidence in figure/table captions; 30.5% in results sections | Index captions; search the whole paper |
+
+A footer: "Answer types: extractive 51.8% · abstractive 24.2% · yes/no 13.9% · unanswerable 10.2%"
+
+Speaker notes:
+> "The EDA set the design. A paper has about forty-seven paragraphs and up to almost three hundred, so we retrieve
+> within the paper instead of sending the whole thing every time. Paragraphs have a median of ninety-one word
+> pieces, and only four percent exceed MiniLM's two-hundred-fifty-six-token limit, so the paragraph is our retrieval
+> unit with no extra chunking. A third of answers need two or more evidence paragraphs, so the reader sees the top
+> five, and we report recall at several cutoffs. Ten percent of evidence sits in captions and thirty percent in
+> results sections, spread across the paper, so captions are indexed and we search the entire paper. Half the
+> answers are extractive and ten percent unanswerable, which is why we report per-type F1 and abstention metrics."
+
+## Slide 4: Evaluation protocol
+
+On the slide, three columns:
+- **Retrieval:** Recall@K, Hit@K and MRR against the mapped gold paragraphs (923 dev questions with locatable
+  evidence).
+- **End to end, with the official QASPER evaluator:**
+  - Answer F1: token F1 after normalisation, against the best-matching annotator.
+  - Evidence F1 over the cited paragraphs.
+  - F1 per answer type.
+- **Abstention:** precision and recall on unanswerable questions.
+
+A bottom bar: "train → fine-tuning only · dev / dev_mini → every design choice · test → run once"
+
+Speaker notes:
+> "We evaluate at two levels. Retrieval uses recall at K, hit at K and mean reciprocal rank against the mapped gold
+> paragraphs. End to end, we use QASPER's official evaluator unchanged. Answer F1 is token-level F1 after
+> normalisation, against the best-matching annotator; yes/no and unanswerable answers must match exactly. Evidence
+> F1 compares the cited paragraphs with the annotated ones. We also report F1 per answer type, and abstention
+> precision and recall. Train is used only for fine-tuning, every design choice was made on dev or dev-mini, and the
+> test set was run once at the end."
+
+## Slide 5: Hybrid retrieval
+
+On the slide, a diagram:
+- question → **BM25**: `rank_bm25`, k1 = 1.5, b = 0.75, stop words removed, one index per paper;
+- question → **dense**: `all-MiniLM-L6-v2`, 384-d normalised vectors → FAISS `IndexFlatIP` (cosine), one index for
+  all papers, filtered with `IDSelectorBatch` to the asked paper;
+- both → **RRF**: score(p) = Σ 1 / (60 + rank) → **top 20**.
+
+Speaker notes:
+> "Retrieval is hybrid because the two methods fail differently. BM25, with k1 of one point five and b of zero
+> point seven five, catches exact terms: the dataset names, metric names and abbreviations that questions reuse from
+> the paper. It's built per paper, since every question is about one known paper. Dense retrieval embeds each
+> paragraph with MiniLM into three-hundred-eighty-four-dimensional normalised vectors in a FAISS inner-product
+> index, which is cosine similarity. All papers share one index, and a FAISS ID selector restricts each search to the
+> paper's own rows, so we embed once and search per paper. We fuse the two rankings with reciprocal rank fusion, k
+> equals sixty. It uses only ranks, so BM25 scores and cosine similarities never need calibrating. The top twenty
+> paragraphs go on."
+
+## Slide 6: Retrieval results (dev)
+
+On the slide, a grouped bar chart and this table:
+
+| | R@1 | R@5 | R@20 | Hit@20 | MRR |
+|---|---|---|---|---|---|
+| BM25 | 0.161 | 0.489 | 0.804 | 0.872 | 0.383 |
+| Dense (MiniLM) | 0.147 | 0.464 | 0.848 | 0.910 | 0.372 |
+| Hybrid (RRF) | 0.194 | 0.519 | 0.855 | 0.922 | 0.422 |
+
+A small note: "Retrieval-only Evidence F1, top 2: hybrid 21.6 vs TF-IDF 10.7 (published)"
+
+Speaker notes:
+> "On dev, BM25 beats dense at the top of the ranking, which shows how lexical QASPER questions are, while dense is
+> stronger deeper down, where it finds paraphrased evidence. Fusion beats both at every cutoff. MRR goes from 0.38
+> to 0.42, and a gold paragraph is in the top twenty for ninety-two percent of questions, which is the pool the
+> reranker works with. Even with no language model at all, citing the hybrid top two gives an evidence F1 of 21.6,
+> double the published TF-IDF baseline."
+
+## Slide 7: Cross-encoder reranker, fine-tuned
 
 On the slide:
-- Left, a small diagram: bi-encoder (separate embeddings) vs cross-encoder ([CLS] question [SEP] paragraph → one
-  relevance score).
-- Middle, a training box:
+- **Left:** a bi-encoder (separate vectors) vs a cross-encoder (`[CLS] question [SEP] paragraph` → one score).
+- **Middle, training:**
   - base model `cross-encoder/ms-marco-MiniLM-L6-v2`;
-  - training split only;
-  - 3,945 positives, 10,253 BM25 hard negatives (same paper, top-ranked, not gold; the top-1 skipped);
-  - BinaryCrossEntropy with pos_weight = neg/pos;
-  - 1 epoch, batch 32, lr 2e-5, fp16, T4, 2.2 minutes.
-- Right, a bar chart "Reranking the hybrid top 20, dev":
+  - train split only;
+  - 3,945 positives and 10,253 BM25 hard negatives (same paper, top 20, not gold; the top 1 skipped);
+  - BinaryCrossEntropyLoss with pos_weight = neg/pos;
+  - 1 epoch, batch 32, lr 2e-5, 50 warm-up steps, fp16, T4, 2.2 minutes.
+- **Right:** "Reranking the hybrid top 20 (dev)":
 
-| | Recall@1 | Recall@5 | MRR |
-|---|---|---|---|
-| no reranker | 0.252 | 0.624 | 0.420 |
-| pretrained | 0.339 | 0.702 | 0.502 |
-| fine-tuned | 0.380 | 0.731 | 0.535 |
+| | R@1 | R@5 | MRR | NDCG@10 |
+|---|---|---|---|---|
+| no reranker | 0.252 | 0.624 | 0.420 | — |
+| pretrained | 0.339 | 0.702 | 0.502 | 0.533 |
+| fine-tuned | 0.380 | 0.731 | 0.535 | 0.571 |
 
 Speaker notes:
-> "A cross-encoder reads question and paragraph jointly, which is more accurate than a bi-encoder but too slow for a
-> whole paper, so it only reranks the candidates. We fine-tuned it on the training split with BM25 hard negatives:
-> same-paper paragraphs that rank high but aren't gold, skipping the top one, which is often unmarked evidence. A
-> class-weighted binary cross-entropy, one epoch on a T4, raised Recall@1 from 0.34 to 0.38 and MRR from 0.50 to
-> 0.53."
+> "The top twenty go to a cross-encoder reranker. A bi-encoder embeds the question and the paragraph separately; a
+> cross-encoder passes them through the transformer together, so attention runs across both. That's far more
+> accurate but too expensive for a whole paper, so it only reranks the candidates. We started from the MS MARCO
+> MiniLM cross-encoder and fine-tuned it on QASPER's train split. Positives are the gold evidence paragraphs.
+> Negatives are hard negatives mined with BM25: paragraphs from the same paper that rank high but aren't gold. We
+> skip the single top-ranked one, because annotators mark minimal evidence and it's often an unmarked answer. With
+> about two and a half negatives per positive, we used binary cross-entropy with a positive class weight: one epoch,
+> learning rate two times ten to the minus five, fp16 on a T4, two minutes. It raised Recall@1 from 0.34 to 0.38, MRR
+> from 0.50 to 0.53, and NDCG from 0.53 to 0.57. The reader gets the top five."
 
+## Slide 8: The LangGraph agent
 
-## Slide 5: The LangGraph agent (about 45 seconds)
-
-On the slide, a state-graph diagram with these nodes and edges:
+On the slide, a state-graph diagram:
 - `retrieve → rerank → read`
-- `read` → `verify` (answer found)
-- `read` → `requery` → `retrieve` (not found; at most 2 rewrites)
-- after the last round → `read_paper` (whole paper, up to 300k characters) → `verify` or `abstain`
-- `verify` → END
+- `read --found--> verify → END`
+- `read --not found--> requery → retrieve` (at most 2)
+- `final round → read_paper (whole paper, ≤ 300k characters) → verify | abstain`
 
 A side box: "Typed AgentState: question, query, retries, evidence (accumulated, de-duplicated), answer, cited_ids,
-supported, trace". A small note: "Every LLM call returns JSON; citations P1…Pn are mapped back to paragraph IDs".
+supported, trace". A note: "Every step is appended to `trace` and streamed to the UI".
 
 Speaker notes:
-> "The control logic is a LangGraph state graph over a typed state. A single read node gives Gemini five numbered
-> paragraphs and asks for JSON: an answer with citations, or 'not found' with a rewritten query. A conditional edge
-> routes to verify, or back to retrieval at most twice, each round adding only unseen paragraphs. The last round must
-> decide. Before abstaining, a fallback node reads the whole paper, and abstains only if the answer isn't there.
-> Citation numbers map back to paragraph IDs, which the interface highlights."
+> "The control flow is a LangGraph state graph over a typed state: the question, the current query, the retry
+> count, the accumulated evidence, the answer with its cited IDs, the verification result and a trace. After
+> reranking, the read node sends the top five numbered paragraphs to Gemini. The model returns JSON: either an
+> answer with citations, or 'not found' plus a rewritten search query that spells out abbreviations and adds
+> synonyms. A conditional edge routes to verification, or back to retrieval with the new query, at most twice. Each
+> round adds only paragraphs not seen yet, so the evidence grows from five to ten to fifteen. On the final round the
+> prompt removes the search option and the model must commit. If it still finds nothing, a read-paper node gives it
+> the whole paper in reading order, up to three hundred thousand characters, and it abstains only if the paper truly
+> doesn't contain the answer."
 
+## Slide 9: Prompting and output contract
 
-## Slide 6: Grounding check and the reader LLM (about 35 seconds)
-
-On the slide, left, "Verification":
-- an NLI cross-encoder `nli-deberta-v3-base`: P(entailment | cited paragraph, claim) ≥ 0.5;
-- a short answer becomes the claim "question? answer.";
-- OR lexical grounding: ≥ 80% of the answer's normalised tokens appear in the cited text.
-
-On the right, "Reader model: same 300 dev questions, same evidence":
-
-| | Answer F1 | Evidence F1 | s / answer |
-|---|---|---|---|
-| Gemini 3.5 Flash-Lite (API) | 44.9 | 49.0 | 3.51 |
-| Qwen3-4B-Instruct, 4-bit NF4 (T4) | 38.4 | 42.7 | 2.57 |
-
-A footer: "One OpenAI-compatible client for Gemini, Groq, Ollama, vLLM · temperature 0 · JSON parsing · retry
-only on 429/5xx"
+On the slide, two boxes:
+- **"Answer form, decided by the reader":**
+  - yes/no → exactly "Yes" or "No";
+  - name, number, dataset, metric, list → the shortest phrase copied from the paper;
+  - how/why → one sentence in the paper's words;
+  - otherwise "Unanswerable".
+- **"Output contract":**
+  - JSON `{answer, citations: [P1…]}` or `{found: false, query}`;
+  - temperature 0;
+  - the first `{…}` block is parsed;
+  - P-numbers are mapped to paragraph IDs.
 
 Speaker notes:
-> "Every answer is checked against its citations. A DeBERTa-v3 NLI cross-encoder tests entailment; short answers are
-> turned into a claim with the question. Since extractive answers are copied spans, we also accept eighty percent
-> token overlap with the cited text. For the reader, Gemini Flash-Lite beat a 4-bit Qwen3-4B on identical evidence,
-> 44.9 to 38.4 answer F1, and one OpenAI-compatible client lets us switch providers by config."
+> "The prompts encode QASPER's answer types. Yes/no questions must return exactly yes or no. Factual questions,
+> like names, numbers, datasets, metrics or lists, return the shortest phrase copied from the paper, which matches
+> how extractive answers are scored. How and why questions get one sentence in the paper's own wording. Paragraphs
+> are numbered P1 to P5 with their section names, and the model cites by number. We run at temperature zero, parse
+> the first JSON object in the reply, and map the cited numbers back to paragraph IDs. Those IDs are the evidence we
+> score and the passages the interface highlights."
 
+## Slide 10: Abstention and verification
 
-## Slide 7: Serving: FastAPI, PDF ingestion and MCP (about 35 seconds)
+On the slide, two halves.
+- **Left, "Abstention threshold tuned on dev":**
+  - a reranker top-score sweep, shown as two overlapping histograms (answerable vs unanswerable);
+  - "At ≤ 5% of answerable questions lost, the best threshold catches 8% of unanswerable questions (precision
+    0.16)";
+  - → "Abstain on the reader's evidence decision, after retries and the whole-paper read".
+- **Right, "Grounding check":**
+  - `nli-deberta-v3-base`: P(entail | cited paragraph, claim) ≥ 0.5;
+  - a short answer becomes "question? answer.";
+  - OR ≥ 80% of the answer's normalised tokens appear in the cited text.
+
+Speaker notes:
+> "For abstention, the action plan called for a reranker-score threshold tuned on dev, so we swept it. Allowing at
+> most five percent of answerable questions to be lost, the best threshold catches only eight percent of
+> unanswerable ones. An unanswerable question still retrieves paragraphs on its topic, and the reranker scores
+> topical relevance, not whether the specific fact is there. So abstention is decided by the reader, after the
+> retries and the whole-paper read. Every answer is then verified against what it cites. A DeBERTa-v3 NLI
+> cross-encoder scores entailment between each cited paragraph and the claim, and short answers are turned into a
+> claim together with the question. Because extractive answers are copied spans, which NLI handles poorly, we also
+> accept an answer when eighty percent of its normalised tokens appear in the cited text."
+
+## Slide 11: The reader LLM comparison
+
+On the slide, a table "300 dev_mini questions, identical frozen evidence":
+
+| | Answer F1 | Evidence F1 | Extractive | Abstractive | Yes/no | Unanswerable | s / answer |
+|---|---|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite (API) | 44.9 | 49.0 | 47.0 | 16.8 | 51.6 | 84.4 | 3.51 |
+| Qwen3-4B-Instruct, 4-bit NF4, T4 | 38.4 | 42.7 | 41.4 | 23.9 | 34.4 | 58.6 | 2.57 |
+
+A footer: "One OpenAI-compatible client: Gemini, Groq, Ollama, vLLM · retry only on 429/5xx · 60 s timeout"
+
+Speaker notes:
+> "To choose the reader, we froze the retrieved evidence for the three hundred dev-mini questions, so both models saw
+> exactly the same paragraphs. We compared Gemini 3.5 Flash-Lite through the API with Qwen3-4B-Instruct running
+> locally, quantised to 4-bit NF4 on a T4. Gemini won on answer F1, 44.9 to 38.4, and on every type except
+> abstractive, with the biggest gaps on yes/no and unanswerable questions. Qwen was faster per answer, but Gemini
+> costs about thirty cents per thousand answers. Our LLM client speaks the OpenAI chat protocol, so switching between
+> Gemini, Groq, Ollama and vLLM is a one-line config change. It retries only on rate limits and server errors, with
+> a sixty-second timeout."
+
+## Slide 12: Serving and integration
 
 On the slide, a three-part diagram:
 - **FastAPI:**
-  - `/api/papers` (library search);
-  - `/api/upload` (PDF);
-  - `/api/ask/stream` (Server-Sent Events: each graph step, then the answer and evidence);
-  - rate limit per visitor, daily cap, optional password.
+  - `/api/papers`, `/api/papers/{id}`;
+  - `/api/upload`;
+  - `/api/ask`, `/api/ask/stream` (Server-Sent Events);
+  - per-visitor rate limit, daily cap, password.
 - **PDF ingestion:**
-  - PyMuPDF text blocks;
-  - headings detected from font size, boldness and numbering;
+  - PyMuPDF blocks;
+  - headings from font size, boldness and numbering;
   - section-aware paragraphs;
-  - its own BM25 + FAISS index, built at upload.
-- **MCP server (FastMCP):**
+  - a per-paper BM25 + FAISS index at upload.
+- **MCP (FastMCP):**
   - tools `search_papers`, `get_paper`, `get_evidence`;
-  - the agent can retrieve through an MCP client session.
+  - the agent retrieves through an MCP client session.
+
+A footer: "Docker image → Google Cloud Run"
 
 Speaker notes:
-> "FastAPI serves the system. The ask endpoint streams each graph step with server-sent events, and citations open
-> the paper at that paragraph. Uploaded PDFs are parsed with PyMuPDF, headings detected from font size, weight and
-> numbering, and given their own hybrid index, so they go through the same agent. Retrieval is also exposed as an MCP
-> server with three tools that the agent and any MCP client can call."
+> "The system is served by FastAPI. The streaming endpoint sends every graph step to the browser as server-sent
+> events, so the user watches the search, rerank, read and verify steps live, and each citation opens the paper
+> scrolled to that paragraph. Users can also upload any PDF. We parse it with PyMuPDF, detect headings from font
+> size, weight and numbering, rebuild section-aware paragraphs, and build a dedicated BM25 and FAISS index for it,
+> so it goes through exactly the same agent. Retrieval is also exposed as an MCP server with three tools: search
+> papers, get paper and get evidence. The agent can call them through an MCP client session, so any MCP-compatible
+> assistant can use the same evidence tools. Everything is packaged in Docker and deployed on Google Cloud Run."
 
+## Slide 13: Results on the held-out test set
 
-## Slide 8: Evaluation on the held-out test set (about 40 seconds)
-
-On the slide:
-- A main table, "QASPER test, 1,451 questions, official evaluator, run once":
+On the slide, a table "QASPER test, 1,451 questions, official evaluator, run once":
 
 | | Answer F1 | Evidence F1 | Extractive | Abstractive | Yes/no | Unanswerable |
 |---|---|---|---|---|---|---|
 | LED-base (published) | 33.63 | — | | | | |
 | LED-large evidence (published) | — | 39.37 | | | | |
-| Plain RAG (hybrid + Gemini, no agent) | 51.56 | 54.91 | 53.69 | 21.39 | 56.72 | 90.96 |
+| Plain RAG (hybrid + Gemini) | 51.56 | 54.91 | 53.69 | 21.39 | 56.72 | 90.96 |
 | NexGen agent | 57.87 | 58.17 | 61.12 | 25.68 | 79.05 | 76.47 |
 
-- A small line: "Abstention on unanswerable questions: precision 0.367, recall 0.704"
+- A line: "Abstention: precision 0.367, recall 0.704"
 - A badge: "Action-plan targets: Answer F1 > 33.63 ✓ · Evidence F1 > 39.37 ✓ · stretch > 45 ✓"
 
 Speaker notes:
-> "We use QASPER's official evaluator: answer F1 against the best-matching annotator, and evidence F1 over cited
-> paragraphs. Everything was tuned on dev; test was run once. On 1,451 test questions the agent reaches 57.9 answer
-> F1 and 58.2 evidence F1, against 33.6 and 39.4 for the published LED baselines, so we exceed our action-plan
-> targets, including the stretch goal. Over plain RAG with the same retriever and model, the agent adds 6.3 F1, most
-> visibly on yes/no questions."
+> "On the held-out test set, run once, the agent reaches 57.9 answer F1 and 58.2 evidence F1. The published LED
+> baselines are 33.6 answer F1 and 39.4 evidence F1, so we exceed both targets in our action plan, including the
+> evidence F1 stretch goal of 45. Against plain RAG with the same retriever and the same model, the agentic workflow
+> adds 6.3 answer F1 and 3.3 evidence F1. Extractive answers improve from 53.7 to 61.1, and yes/no from 56.7 to 79.1,
+> because the reader now commits whenever the paper discusses the point. Abstention precision is 0.37 at a recall of
+> 0.70. Let me show you the system running."
 
-
-## Slide 9: Demo (a transition, then a video; the narration is not timed)
+## Slide 14: Demo (narration over the video; not timed)
 
 On the slide: just "Demo", large and centred.
 
-Speaker notes, first the transition, which is timed:
-> "Let me show you the system running."
-
-Then a note to myself: [Start the demo video. Say each line below as that part plays.]
+Speaker notes: [Start the demo video. Say each line below as that part plays.]
 
 - **Choosing the paper:**
-  > "I'm selecting a paper from the library, Content-Based Table Retrieval for Web Queries, and asking what loss
+  > "I'm opening a paper from the library, Content-Based Table Retrieval for Web Queries, and asking what loss
   > function they use."
 - **The steps stream in:**
-  > "These are the graph's steps streaming live: retrieve, rerank, read and verify."
+  > "These are the graph's steps streaming live: retrieve, rerank, read, verify."
 - **The answer:**
-  > "The answer is negative log-likelihood, marked as verified, because it appears word for word in the cited
+  > "The answer is negative log-likelihood, marked verified because it appears word for word in the cited
   > paragraph."
 - **Clicking the citation:**
   > "Clicking the citation opens the paper at that exact sentence."
@@ -235,10 +338,10 @@ Then a note to myself: [Start the demo video. Say each line below as that part p
   > "A yes/no question: do they use the unstructured text on the webpage the table came from? It answers No, citing
   > the paragraph where the authors say they focus on the table's own content."
 - **The unanswerable question:**
-  > "Now a question the paper doesn't answer: how are the tables extracted from the HTML? You can see it rewrite the
-  > query, search again, read the whole paper, and then abstain, which is the correct output."
+  > "Now a question the paper doesn't answer: how are the tables extracted from the HTML? It rewrites the query,
+  > searches again, reads the whole paper, then abstains, which is the correct output."
 - **The list question:**
   > "A list question on another paper: what are the five downstream tasks? It returns all five, copied from one
   > paragraph."
 - **Uploading a PDF:**
-  > "Finally, an uploaded PDF: it's parsed into sections, indexed in a few seconds, and answered by the same agent."
+  > "Finally, an uploaded PDF: it's parsed into sections, indexed in seconds, and answered by the same agent."
