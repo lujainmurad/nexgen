@@ -47,6 +47,13 @@ import sys; sys.path.insert(0, "src")
 
 API keys go in Colab Secrets (key icon, e.g. `GEMINI_API_KEY`) or a local `.env`, never in code.
 
+The reranker is the LH13 fine-tuned model (`RERANKER = "checkpoints/reranker-final"` in `src/config.py`).
+`checkpoints/` is not committed: copy it from the team Drive before running the agent, the API or the test run:
+
+```python
+!mkdir -p checkpoints && cp -r "/content/drive/MyDrive/NexGen_Group9/07_Models/reranker-final" checkpoints/
+```
+
 ## GA3 MCP server
 
 Install the project requirements and run `python src/mcp_server.py` from the repository root.
