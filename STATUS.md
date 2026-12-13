@@ -54,8 +54,10 @@ Plain-language version for the supervisor: `docs/SUPERVISOR_UPDATE.md`. Slide pr
 Full explanation for the team: `docs/TEAM_SUMMARY.md`.
 
 
-- **A permanent public site.** The Dockerfile and `deploy/huggingface/` are ready, but need a Hugging Face account and
-  Space with the `GEMINI_API_KEY` secret; the Docker build has not been run yet. Tonight's demo runs from Colab.
+- **A permanent public site.** The Dockerfile and `deploy/huggingface/` are ready, but on 13 Dec Hugging Face refused
+  to create the Space: Docker Spaces on the free CPU now need a PRO subscription ($9/month). Options: pay for one
+  month of PRO, or Google Cloud Run (needs about 4 GB of memory; within the free tier for demo traffic, on the billing
+  account we already have). Until then the demo runs from Colab (`notebooks/13_web_app_demo.ipynb`).
 - **The fine-tuned reranker for the public site** (90 MB, on Drive): publish it as a release zip and set
   `NEXGEN_RERANKER_URL`; without it the site uses the pretrained reranker (MRR 0.50 instead of 0.53).
 - **Teammates' parts not yet merged into this branch:** RAGAS evaluation, manual review, the question classifier (v2 now

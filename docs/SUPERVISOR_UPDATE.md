@@ -30,9 +30,9 @@ Each change was chosen on the development set; the test set was run once at the 
 
 ## What is left before the final submission (17 December)
 
-1. **A permanent public website.** The app is packaged and ready to host on Hugging Face (a free hosting service).
-   We still have to create the hosting account, add the API key as a private setting, and test the build there.
-   Until then the link works only while our Colab session is running.
+1. **A permanent public website.** The app is packaged and ready to host. Hugging Face, the free host we planned on,
+   now charges $9/month for this kind of app, so we are choosing between paying that and Google Cloud Run. Until
+   then the link works only while our Colab session is running.
 2. **Merge the remaining team members' parts into the final version**, then re-run the test set once:
    - an independent evaluation of answer quality with RAGAS (an automatic scoring tool for this kind of system);
    - a manual review of a sample of answers, by people;
