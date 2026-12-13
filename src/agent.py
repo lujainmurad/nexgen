@@ -78,11 +78,13 @@ def simple_answer(llm_json: Callable) -> Callable:
 
 def build_agent(retrieve: Callable, rerank: Callable, classify: Callable, answer: Callable, verify: Callable,
                 llm_json: Callable, confident: Callable, top_n: int = 5, max_retries: int = 2,
-                llm_judge: bool = True):
+                llm_judge: bool = True, give_up: str = "abstain"):
     """Sufficiency check from the action plan: rule 1, confident(state), is the top reranker score
     against ABSTAIN_THRESHOLD; rule 2 is the LLM's confirmation. llm_judge=False skips rule 2
     (for LH5's comparison of the two rules). A retry adds the new search's best paragraphs that
-    were not shown yet, so the judge and the writer see new evidence (5, then 10, then 15)."""
+    were not shown yet, so the judge and the writer see new evidence (5, then 10, then 15).
+    give_up is where the agent goes when the judge still says no after max_retries rewrites:
+    "abstain", or "generate" to let the writer try with all the evidence (it can still decline)."""
 
     def classify_node(s: AgentState) -> AgentState:
         c = classify(s["question"])           # type None when the optional classifier isn't built
@@ -114,7 +116,7 @@ def build_agent(retrieve: Callable, rerank: Callable, classify: Callable, answer
     def route(s: AgentState) -> str:
         if s["sufficient"]:
             return "generate"
-        return "rewrite" if s["retries"] < max_retries else "abstain"
+        return "rewrite" if s["retries"] < max_retries else give_up
 
     def rewrite_node(s: AgentState) -> AgentState:
         out = llm_json(REWRITE_PROMPT.format(question=s["question"], query=s["query"]))
@@ -183,7 +185,8 @@ def get_agent():
             m["classify"] = lambda question: {"type": None, "probs": {}}
         threshold = config.ABSTAIN_THRESHOLD if config.ABSTAIN_THRESHOLD is not None else float("-inf")
         _AGENT = build_agent(**m, llm_json=llm.json, confident=lambda s: s["top_score"] >= threshold,
-                             top_n=config.TOP_N, max_retries=config.MAX_RETRIES, llm_judge=config.LLM_JUDGE)
+                             top_n=config.TOP_N, max_retries=config.MAX_RETRIES, llm_judge=config.LLM_JUDGE,
+                             give_up=config.GIVE_UP)
     return _AGENT
 
 
