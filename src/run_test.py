@@ -24,10 +24,17 @@ from agent import get_agent, load_modules, run_agent, simple_answer
 from data import load_tables
 
 
+_LOCKED = False
+
+
 def lock_models() -> None:
     """With several workers, the threads share the CPU models (retriever, reranker, verifier), whose
     tokenizers are not thread-safe; a lock lets one thread use them at a time. The LLM calls, which are
     most of the waiting, still run side by side. Call it before the agent or the modules are loaded."""
+    global _LOCKED
+    if _LOCKED:                                        # once per process, however often main() runs
+        return
+    _LOCKED = True
     lock = threading.Lock()
     for mod, fn in [("retrieval", "retrieve"), ("rerank", "rerank"), ("verify", "verify")]:
         module = importlib.import_module(mod)
