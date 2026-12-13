@@ -42,6 +42,10 @@ def paper_index():
 @mcp.tool()
 def search_papers(query: str, k: PositiveInt = 5) -> list[dict]:
     """Find papers by title and abstract. Return paper IDs, titles and scores."""
+    if not (DATA / "processed" / "paper_index.faiss").exists():      # no AA3 index: the web app's search
+        from papers import store
+        return [{"paper_id": p["paper_id"], "title": p["title"], "score": round(p["score"], 4)}
+                for p in store().search(query, k)]
     index, ids, model = paper_index()
     embedding = model.encode(
         [config.QUERY_PREFIX + query], normalize_embeddings=True, convert_to_numpy=True
