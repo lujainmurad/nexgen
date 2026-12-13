@@ -62,7 +62,7 @@ On the slide:
 
 Speaker notes:
 > "We use QASPER, with the official paper-level splits and no paper in two splits. Each paper becomes
-> section-aware paragraphs, captions included, and gold evidence is mapped back to paragraph IDs for evaluation. The
+> section-aware paragraphs, captions included. The
 > EDA set the design: about forty-seven paragraphs per paper, so we retrieve within the paper; paragraphs fit the
 > encoder, so a paragraph is the retrieval unit; and a third of answers need several paragraphs, so the reader sees
 > the top five."
@@ -83,8 +83,7 @@ On the slide:
 Speaker notes:
 > "Retrieval is hybrid. BM25 catches exact terms, like dataset and metric names, that questions reuse from the
 > paper. MiniLM embeddings in a FAISS inner-product index catch paraphrases; all papers share one index, and an ID
-> selector restricts each search to the asked paper. Reciprocal rank fusion combines the two using ranks only, so no
-> score calibration is needed. Fusion beats both methods at every cutoff, and the top twenty go to the reranker."
+> selector restricts each search to the asked paper. Reciprocal rank fusion combines them using ranks only. Fusion beats both methods at every cutoff, and the top twenty go to the reranker."
 
 ## Slide 4: Fine-tuned cross-encoder reranker (about 40 seconds)
 
@@ -101,8 +100,8 @@ On the slide:
   - bars for: no reranker, pretrained, fine-tuned.
 
 Speaker notes:
-> "A cross-encoder reads the question and paragraph together, so attention runs across both. It's more accurate
-> than a bi-encoder but too slow for a whole paper, so it only reranks the twenty candidates. We fine-tuned it on the
+> "A cross-encoder reads the question and paragraph together, so attention runs across both. It's too slow for a
+> whole paper, so it only reranks the twenty candidates. We fine-tuned it on the
 > train split with BM25 hard negatives: same-paper paragraphs that rank high but aren't gold, skipping the top one,
 > which is often unmarked evidence. A class-weighted binary cross-entropy, one epoch on a T4, raised Recall@1 from
 > 0.34 to 0.38 and MRR from 0.50 to 0.53. The top five go to the agent."
@@ -118,13 +117,12 @@ On the slide, a state-graph diagram:
 A side box: "Typed AgentState: question, query, retries, evidence (accumulated), answer, cited_ids, supported, trace"
 
 Speaker notes:
-> "The control flow is a LangGraph state graph over a typed state: the query, the retry count, the accumulated
-> evidence, the answer with cited IDs, the verification result and a trace. The read node sends the five numbered
+> "The control flow is a LangGraph state graph over a typed state. The read node sends the five numbered
 > paragraphs to Gemini, which returns JSON: an answer with citations, or 'not found' with a rewritten query that
 > expands abbreviations and adds synonyms. A conditional edge routes to verification, or back to retrieval, at most
 > twice, and each round adds only unseen paragraphs, growing the evidence from five to fifteen. On the final round
 > the model must commit. If it still finds nothing, a read-paper node gives it the whole paper in order, and it
-> abstains only if the answer truly isn't there. Every step is appended to the trace, which the interface streams."
+> abstains only if the answer truly isn't there."
 
 ## Slide 6: Prompting and the output contract (about 30 seconds)
 
@@ -140,9 +138,8 @@ On the slide, two boxes:
 
 Speaker notes:
 > "The prompts encode QASPER's answer types: exactly yes or no; the shortest copied phrase for names, numbers and
-> lists, which matches how extractive answers are scored; and one sentence for how and why questions. Paragraphs are
-> numbered with their section names, the model cites by number at temperature zero, and we map the numbers back to
-> paragraph IDs, which become the evidence we score and highlight."
+> lists, which matches how extractive answers are scored; and one sentence for how and why questions. The model cites
+> numbered paragraphs at temperature zero, and we map them back to paragraph IDs for scoring and highlighting."
 
 ## Slide 7: Abstention and verification (about 40 seconds)
 
@@ -176,7 +173,7 @@ A footer: "One OpenAI-compatible client: Gemini, Groq, Ollama, vLLM"
 Speaker notes:
 > "To choose the reader, we froze the retrieved evidence for three hundred dev questions and compared Gemini Flash-
 > Lite with Qwen3-4B quantised to 4-bit on a T4. Gemini won, 44.9 to 38.4 answer F1, at about thirty cents per
-> thousand answers. Our client speaks the OpenAI protocol, so changing provider is one line of config."
+> thousand answers."
 
 ## Slide 9: Serving and integration (about 40 seconds)
 
@@ -193,7 +190,7 @@ Speaker notes:
 > users watch the agent work, and each citation opens the paper at that paragraph. Uploaded PDFs are parsed with
 > PyMuPDF, headings are detected from font size, weight and numbering, and each paper gets its own hybrid index, so
 > it runs through the same agent. Retrieval is also exposed as an MCP server with three tools that the agent calls
-> through an MCP client. Everything is in Docker, deployed on Google Cloud Run."
+> through an MCP client. It's deployed with Docker on Google Cloud Run."
 
 ## Slide 10: Results on the held-out test set (about 35 seconds)
 
