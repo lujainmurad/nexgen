@@ -1,0 +1,10 @@
+# What `gcloud builds submit` uploads to Google Cloud Build (checkpoints/ is included on purpose; it is not on GitHub)
+.git
+.gcloudignore
+notebooks/
+results/
+figures/
+docs/
+data/
+**/__pycache__/
+.env
