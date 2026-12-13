@@ -21,7 +21,9 @@ class LLM:
     def __init__(self, provider: str, model: str, temperature: float = 0.0, max_tokens: int = 400):
         base_url, key_env = PROVIDERS[provider]
         api_key = os.environ.get(key_env, "") if key_env else "not-needed"
-        self.client = OpenAI(base_url=base_url, api_key=api_key)
+        # The client's default is a 600 s wait per request plus 2 hidden retries: one hung request could stall a
+        # question (or a web visitor) for 10+ minutes. 60 s per try, and the loop below does the retrying.
+        self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=60, max_retries=0)
         self.model, self.temperature, self.max_tokens = model, temperature, max_tokens
         self.calls = self.prompt_tokens = self.completion_tokens = 0
         self.seconds = 0.0
