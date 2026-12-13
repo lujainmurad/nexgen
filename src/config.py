@@ -12,6 +12,7 @@ TOP_N = 5                                                # passages shown to the
 ABSTAIN_THRESHOLD = None                                 # LH5 step 3: the LLM judge alone scores best (results/lh5_rules_dev_mini.csv); 0.047 is the fine-tuned reranker cut if rule 1 is wanted
 MAX_RETRIES = 2
 LLM_JUDGE = True                                         # rule 2 of the sufficiency check (LH5 compares)
+GIVE_UP = "abstain"                                      # after MAX_RETRIES rewrites the judge still says no: "abstain" or "generate"
 LLM_PROVIDER, LLM_MODEL = "gemini", "gemini-3.5-flash-lite"  # the model of the plain RAG baseline (B8)
 OPEN_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 VERIFY_MODEL = "cross-encoder/nli-deberta-v3-base"        # RT8
