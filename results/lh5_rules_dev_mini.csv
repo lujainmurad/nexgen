@@ -1,0 +1,4 @@
+,Answer F1,Evidence F1,abstention_precision,abstention_recall,abstention_f1,n_abstained,n_questions,minutes
+rule2_only,48.24,54.38,0.1505,0.8235,0.2545,93.0,300.0,1.2
+rule1_only,45.55,50.17,0.1346,0.8235,0.2314,104.0,300.0,0.5
+both,46.49,51.96,0.1458,0.8235,0.2478,96.0,300.0,1.1
