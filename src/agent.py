@@ -87,6 +87,31 @@ Return JSON, either {{"found": true, "answer": "<answer>", "citations": ["P1"]}}
 or {{"found": false, "query": "<new search query>"}}"""
 
 
+# The last round has no further search to offer. Without this prompt the reader's "not found" meant "search
+# again", and after the last search the agent took it as "the paper does not say": on dev, 112 of the 138
+# answerable questions v2 refused had their gold paragraph among the paragraphs the reader had been shown.
+FINAL_READ_PROMPT = """You answer a question about one research paper, using ONLY the numbered paragraphs below.
+They are the paragraphs of the paper most related to the question, gathered over several searches; there is no
+further search. Most questions about a paper are answered somewhere in it.
+
+Look for the sentences that answer the question. The answer may be stated directly, follow from what the
+paragraphs say, or be only partly there: answer in all of these cases. For a yes/no question, answer Yes or No
+whenever the paragraphs describe what the question asks about.
+
+Give the answer in the form the question needs:
+- a yes/no question: exactly Yes or No;
+- a name, number, dataset, metric, method or list: the shortest phrase copied from the paragraphs, items separated by commas;
+- a question that needs explaining (how, why, what does it do or show): one sentence in the paper's own words.
+Cite every paragraph you used, as P1, P2, ...
+Answer exactly Unanswerable only if none of the paragraphs is about what the question asks.
+
+Question: {question}
+Paragraphs:
+{paragraphs}
+
+Return JSON: {{"answer": "<answer, or Unanswerable>", "citations": ["P1"]}}"""
+
+
 ANSWER_PROMPT = """Answer the question using only the numbered paragraphs from the paper.
 If they do not contain the answer, answer exactly: Unanswerable.
 For a yes/no question answer exactly Yes or No. Otherwise give the shortest answer, copied from the paper where possible.
@@ -103,6 +128,14 @@ def numbered(evidence: list[dict]) -> str:
 def claim(question: str, answer: str) -> str:
     """The statement the verifier checks (same rule as verify.claim)."""
     return answer if len(answer.split()) >= 6 else f"{question.strip().rstrip('?')}? {answer.strip()}."
+
+
+def grounding(answer: str, cited: list[dict]) -> float:
+    """The share of the answer's words that appear in the cited paragraphs (QASPER's normalisation)."""
+    from qasper_evaluator import normalize_answer
+    words = set(normalize_answer(answer).split())
+    text = set(normalize_answer(" ".join(p["text"] for p in cited)).split())
+    return len(words & text) / len(words) if words else 0.0
 
 
 def declined(out: dict) -> bool:
@@ -244,7 +277,11 @@ def build_agent_v2(retrieve: Callable, rerank: Callable, classify: Callable, ver
     def read_node(s: AgentState) -> AgentState:
         if not s["evidence"]:
             return {"sufficient": False, "trace": s["trace"] + ["read: no paragraphs"]}
-        out = llm_json(READ_PROMPT.format(question=s["question"], paragraphs=numbered(s["evidence"])))
+        final = s["retries"] >= max_retries
+        out = llm_json((FINAL_READ_PROMPT if final else READ_PROMPT).format(question=s["question"],
+                                                                            paragraphs=numbered(s["evidence"])))
+        if final and isinstance(out, dict):
+            out = {**out, "found": not declined(parse_answer(out, s["evidence"]))}
         parsed = parse_answer(out, s["evidence"])
         if out.get("found") is not False and not declined(parsed):
             cited = parsed["cited_ids"] or [s["evidence"][0]["para_id"]]
@@ -264,8 +301,12 @@ def build_agent_v2(retrieve: Callable, rerank: Callable, classify: Callable, ver
     def verify_node(s: AgentState) -> AgentState:
         cited = [p for p in s["evidence"] if p["para_id"] in s["cited_ids"]]
         v = verify(claim(s["question"], s["answer"]), cited)
-        return {"supported": bool(v["supported"]), "support_score": float(v["score"]),
-                "trace": s["trace"] + [f"verify: supported={v['supported']}"]}
+        # The NLI model alone cannot tell right answers from wrong ones on dev (AUC 0.46) and rejects 69% of
+        # answers, most of them copied word for word from the cited text. An answer counts as supported when
+        # at least 80% of its words are in the cited paragraphs, or when the NLI model says the text entails it.
+        ok = bool(v["supported"]) or grounding(s["answer"], cited) >= 0.8
+        return {"supported": ok, "support_score": float(v["score"]),
+                "trace": s["trace"] + [f"verify: supported={ok}"]}
 
     def abstain_node(s: AgentState) -> AgentState:
         return {"answer": "Unanswerable", "cited_ids": [], "abstained": True, "trace": s["trace"] + ["abstain"]}
