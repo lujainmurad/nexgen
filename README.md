@@ -58,6 +58,18 @@ To call the tools interactively, run `npx @modelcontextprotocol/inspector python
 | `search_papers` | AA3's `paper_index.faiss` and `paper_index_ids.parquet` in `data/processed/`. The embedding model and query prefix must match the AA3 index. |
 | `get_evidence` | Processed dev and test tables. The shared retriever builds its dense index on first use if needed. Pass `rerank=false` to return the hybrid retrieval results directly. |
 
+Build the AA3 paper index from the repository root after placing the dev and
+test QASPER JSON files in `data/raw/`:
+
+```powershell
+python src/build_paper_index.py
+```
+
+This writes `data/processed/paper_index.faiss` and `paper_index_ids.parquet`
+using titles and abstracts with the configured dense model. Rebuild both files
+after changing the model, prefixes, or source data, then restart the MCP server
+to load the new index.
+
 ## GA4 model comparison
 
 Place the shared `questions_dev_mini.jsonl` in `data/processed/`. Freeze the
