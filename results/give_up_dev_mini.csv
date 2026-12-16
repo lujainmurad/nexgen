@@ -1,0 +1,4 @@
+,Answer F1,Evidence F1,abstention_precision,abstention_recall,abstention_f1,n_abstained
+"frozen v1 (judge, then abstain)",48.24,54.38,0.1505,0.8235,0.2545,93.0
+"judge, then the writer tries",47.27,52.6,0.1512,0.7647,0.2524,86.0
+no judge (writer alone),46.15,50.64,0.1458,0.8235,0.2478,96.0

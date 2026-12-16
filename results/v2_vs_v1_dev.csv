@@ -1,0 +1,4 @@
+,Answer F1,Evidence F1,Answer F1 extractive,Answer F1 abstractive,Answer F1 boolean,Answer F1 none,abstention_precision,abstention_recall,n_abstained
+frozen v1,45.59,51.73,50.02,18.68,45.28,82.24,0.1572,0.7581,299.0
+v1 + rescue,47.25,53.78,52.03,22.89,50.0,74.51,0.2216,0.6935,194.0
+v2 (one reader),48.07,52.31,52.88,23.37,54.05,70.53,0.2247,0.6452,178.0
