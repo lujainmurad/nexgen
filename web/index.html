@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NexGen · Ask a research paper</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f6f62'/%3E%3Cpath d='M9 22V10l14 12V10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css?v=4">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M9 22V10l14 12V10"/></svg></span>
+      <span class="brand-name">NexGen</span>
+      <button class="icon-btn only-mobile" id="close-sidebar" aria-label="Close library">✕</button>
+    </div>
+    <button class="primary-btn" id="upload-btn"><span aria-hidden="true">＋</span> Upload a PDF</button>
+    <input type="file" id="file-input" accept="application/pdf,.pdf" hidden>
+    <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search papers by topic or title" autocomplete="off"></label>
+    <nav class="library" id="library" aria-label="Papers"></nav>
+    <footer class="side-foot">
+      <span class="status-dot" id="status-dot"></span><span id="status-text">Connecting…</span>
+    </footer>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="open-sidebar" aria-label="Open library">☰</button>
+      <div class="paper-head" id="paper-head"><span class="muted">No paper selected</span></div>
+      <button class="ghost-btn" id="toggle-reader" disabled>Read paper</button>
+    </header>
+
+    <section class="chat" id="chat" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <h1>Ask a research paper</h1>
+        <p>Answers come only from the paper, with the paragraphs they rest on. When the paper does not say, NexGen says so instead of guessing.</p>
+        <div class="dropzone" id="dropzone">
+          <div class="dz-icon" aria-hidden="true">⇪</div>
+          <div><strong>Drop a PDF here</strong> or <button class="link-btn" id="dz-browse">choose a file</button></div>
+          <div class="muted small">or pick a paper from the library<span id="paper-count"></span></div>
+        </div>
+      </div>
+      <div class="messages" id="messages"></div>
+    </section>
+
+    <form class="composer" id="composer" autocomplete="off">
+      <div class="suggestions" id="suggestions"></div>
+      <div class="composer-box">
+        <textarea id="question" rows="1" maxlength="500" placeholder="Choose a paper first" disabled></textarea>
+        <button class="send" id="send" type="submit" aria-label="Ask" disabled>↑</button>
+      </div>
+      <div class="hint muted small">Enter to ask · Shift+Enter for a new line · answers are checked against the cited text</div>
+    </form>
+  </main>
+
+  <aside class="reader" id="reader" aria-label="Paper reader">
+    <header class="reader-head">
+      <div>
+        <div class="eyebrow" id="reader-source"></div>
+        <h2 id="reader-title"></h2>
+      </div>
+      <button class="icon-btn" id="close-reader" aria-label="Close reader">✕</button>
+    </header>
+    <div class="reader-tools" id="reader-tools"></div>
+    <div class="reader-body" id="reader-body"></div>
+  </aside>
+</div>
+
+<div class="drop-overlay" id="drop-overlay"><div>Drop the PDF to add it to your library</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<dialog id="password-dialog">
+  <form method="dialog" id="password-form">
+    <h3>This NexGen site is private</h3>
+    <p class="muted">Enter the password you were given.</p>
+    <input type="password" id="password-input" autocomplete="current-password" required>
+    <button class="primary-btn" type="submit">Continue</button>
+  </form>
+</dialog>
+
+<script src="app.js?v=4"></script>
+</body>
+</html>

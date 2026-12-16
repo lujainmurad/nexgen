@@ -1,0 +1,17 @@
+{
+  "provider": "local",
+  "model": "Qwen/Qwen3-4B-Instruct-2507",
+  "quantization": "4-bit NF4",
+  "gpu": "Tesla T4",
+  "answers": 300,
+  "seconds_per_answer": 2.57,
+  "Answer F1": 0.38371948309443343,
+  "Answer F1 by type": {
+    "extractive": 0.4143231610148514,
+    "abstractive": 0.23921447639397703,
+    "boolean": 0.34375,
+    "none": 0.5862068965517241
+  },
+  "Evidence F1": 0.4265529100529101,
+  "Missing predictions": 0
+}
