@@ -6,7 +6,7 @@ import time
 from tqdm import tqdm
 
 from src.data import load_tables
-from src.retrieval import BM25Retriever, DenseRetriever, rrf
+from src.retrieval import BM25Retriever, DenseRetriever, bm25_tokenizer, rrf
 
 
 # ==========================================
@@ -27,7 +27,7 @@ print("Questions:", len(questions))
 
 print("\nBuilding BM25 retriever...")
 
-bm25 = BM25Retriever(paragraphs)
+bm25 = BM25Retriever(paragraphs, k1=2.0, b=0.5, tokenizer=bm25_tokenizer(True))
 
 print("BM25 ready!")
 

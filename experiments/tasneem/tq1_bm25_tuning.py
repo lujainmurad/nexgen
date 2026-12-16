@@ -6,7 +6,7 @@ import pandas as pd
 from tqdm import tqdm
 
 from src.data import load_tables
-from src.retrieval import BM25Retriever
+from src.retrieval import BM25Retriever, bm25_tokenizer
 from src.eval_retrieval import gold_sets, retrieval_metrics
 
 
@@ -60,7 +60,7 @@ for k1, b, stemming in configurations:
         paragraphs,
         k1=k1,
         b=b,
-        stemming=stemming
+        tokenizer=bm25_tokenizer(stemming)
     )
 
     rankings = {}
