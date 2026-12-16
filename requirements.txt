@@ -13,3 +13,4 @@ langgraph
 langchain-mcp-adapters
 streamlit
 requests
+nltk

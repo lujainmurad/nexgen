@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+data/
+checkpoints/
+results/
+notebooks/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.faiss
+.venv/

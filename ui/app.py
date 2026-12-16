@@ -1,73 +1,316 @@
-"""RT4: the interface.
-    streamlit run ui/app.py                     # talks to the API at http://localhost:8000
-    NEXGEN_DIRECT=1 streamlit run ui/app.py     # calls the agent in-process (no API needed)"""
+import csv
 import html
 import json
 import os
 import re
-import sys
+from pathlib import Path
 
+import requests
 import streamlit as st
 
-API = os.environ.get("NEXGEN_API", "http://localhost:8000")
-DIRECT = os.environ.get("NEXGEN_DIRECT") == "1"
 
-st.set_page_config(page_title="NexGen: ask a research paper", layout="wide")
-st.title("Ask a research paper")
-st.caption("Answers come only from the paper, with the paragraphs they rest on. "
-           "When the paper does not say, the system says so.")
+ROOT = Path(__file__).resolve().parents[1]
+
+API = os.getenv(
+    "NEXGEN_API",
+    "http://127.0.0.1:8000"
+).rstrip("/")
+
+
+st.set_page_config(
+    page_title="NexGen | Paper reader",
+    layout="centered"
+)
+
+
+st.markdown("""
+<style>
+.block-container {
+    max-width: 920px;
+    padding-top: 4rem;
+}
+
+.eyebrow {
+    color: #13766b;
+    letter-spacing: .14em;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.answer {
+    font: 23px/1.45 Georgia, serif;
+    padding: 18px 22px;
+    background: #e7f5f1;
+    color: #123b37;
+    border-left: 4px solid #178475;
+    border-radius: 4px;
+}
+
+.passage {
+    font: 18px/1.65 Georgia, serif;
+    margin-bottom: 18px;
+}
+
+mark {
+    background: #ffe39b;
+    color: #32260b;
+    border-radius: 3px;
+}
+</style>
+""", unsafe_allow_html=True)
 
 
 @st.cache_data
-def load_papers(split: str = "dev") -> list[dict]:
-    if DIRECT:
-        data = json.load(open(f"data/raw/qasper-{split}-v0.3.json", encoding="utf-8"))
-        return [{"paper_id": pid, "title": p["title"]} for pid, p in data.items()]
-    import requests
-    return requests.get(f"{API}/papers", params={"split": split}, timeout=30).json()
+def examples():
+    def read(name):
+        path = ROOT / "results" / name
+
+        with path.open(encoding="utf-8") as f:
+            return {
+                row["question_id"]: row
+                for row in map(json.loads, f)
+            }
+
+    questions = read("ga1_dev_mini_evidence.jsonl")
+    predictions = read("ga1_dev_mini.jsonl")
+
+    score_file = ROOT / "results" / "ga2_dev_scores.csv"
+
+    with score_file.open(encoding="utf-8") as f:
+        scores = {
+            row["question_id"]: float(row["cited_score"])
+            for row in csv.DictReader(f)
+        }
+
+    rows = []
+
+    for key, prediction in predictions.items():
+        question = questions[key]
+
+        ids = {
+            p["text"]: p["para_id"]
+            for p in question["passages"]
+        }
+
+        evidence = [
+            {
+                "text": text,
+                "para_id": ids.get(text)
+            }
+            for text in prediction["predicted_evidence"]
+        ]
+
+        rows.append({
+            "question": question["question"],
+            "answer": prediction["predicted_answer"],
+            "evidence": evidence,
+            "score": scores.get(key),
+            "question_id": key
+        })
+
+    return rows
 
 
-def ask(paper_id: str, question: str) -> dict:
-    if DIRECT:
-        sys.path.insert(0, "src")
-        from agent import run_agent
-        return run_agent(paper_id, question)
-    import requests
-    r = requests.post(f"{API}/ask", json={"paper_id": paper_id, "question": question}, timeout=300)
-    r.raise_for_status()
-    return r.json()
+def highlight(text, answer):
+    words = set(
+        re.findall(
+            r"\b\w{4,}\b|\b\d+\b",
+            answer.casefold()
+        )
+    )
+
+    words -= set(
+        "with from they that this were have been "
+        "their into also used using".split()
+    )
+
+    parts = re.split(r"(\b\w+\b)", text)
+
+    return "".join(
+        f"<mark>{html.escape(part)}</mark>"
+        if part.casefold() in words
+        else html.escape(part)
+        for part in parts
+    )
 
 
-def highlight(text: str, answer: str) -> str:
-    """Escape the paragraph and mark where the answer appears in it, if it does."""
-    safe = html.escape(text)
-    for part in {a.strip() for a in answer.split(",") if len(a.strip()) > 2}:
-        safe = re.sub(re.escape(html.escape(part)), lambda m: f"<mark>{m.group(0)}</mark>", safe, flags=re.I)
-    return safe
+def request(path, payload=None):
+    try:
+        if payload is None:
+            response = requests.get(
+                API + path,
+                timeout=10
+            )
+        else:
+            response = requests.post(
+                API + path,
+                json=payload,
+                timeout=120
+            )
+
+        response.raise_for_status()
+        return response.json()
+
+    except (requests.RequestException, ValueError) as exc:
+        status = getattr(
+            getattr(exc, "response", None),
+            "status_code",
+            None
+        )
+
+        if status == 503:
+            st.error("The agent is unavailable.")
+        else:
+            st.error(
+                "Cannot load the API result. "
+                "Check the server and paper data."
+            )
+
+        st.stop()
 
 
-papers = load_papers()
-paper = st.selectbox("Paper", papers, format_func=lambda p: f"{p['title']} ({p['paper_id']})")
-question = st.text_input("Question", placeholder="Which datasets do the authors use?")
+st.markdown(
+    '<div class="eyebrow">NEXGEN &nbsp; / &nbsp; QASPER</div>',
+    unsafe_allow_html=True
+)
 
-if st.button("Ask", type="primary", disabled=not question.strip()):
-    with st.spinner("Reading the paper..."):
-        r = ask(paper["paper_id"], question.strip())
-    if r["abstained"]:
-        st.warning("Not stated in this paper: no paragraph answers this question.")
+st.title("Paper reader")
+
+mode = st.radio(
+    "Source",
+    ["Saved answers", "Ask a paper"],
+    horizontal=True,
+    label_visibility="collapsed"
+)
+
+
+if mode == "Saved answers":
+    rows = examples()
+
+    st.caption(
+        f"{len(rows)} development questions · "
+        "Saved predictions with oracle evidence"
+    )
+
+    idx = st.selectbox(
+        "Question",
+        range(len(rows)),
+        format_func=lambda i: (
+            f"{i + 1}. {rows[i]['question']}"
+        )
+    )
+
+    result = rows[idx]
+
+else:
+    papers = request("/papers")
+
+    if not papers:
+        st.info("No development papers found.")
+        st.stop()
+
+    with st.form("ask"):
+        paper = st.selectbox(
+            "Paper",
+            papers,
+            format_func=lambda p: p["title"]
+        )
+
+        question = st.text_area(
+            "Question",
+            max_chars=500
+        ).strip()
+
+        submitted = st.form_submit_button(
+            "Ask",
+            type="primary"
+        )
+
+        if not submitted:
+            st.stop()
+
+    if len(question) < 3:
+        st.warning("Enter a question of at least three characters.")
+        st.stop()
+
+    with st.spinner("Reading the paper…"):
+        result = request(
+            "/ask",
+            {
+                "paper_id": paper["paper_id"],
+                "question": question
+            }
+        )
+
+
+answer = result["answer"]
+
+st.subheader("Answer")
+
+if (
+    result.get("abstained")
+    or answer.casefold().strip(". ") == "unanswerable"
+):
+    st.info(
+        "Unanswerable · The system abstained on this question."
+    )
+else:
+    st.markdown(
+        f'<div class="answer">{html.escape(answer)}</div>',
+        unsafe_allow_html=True
+    )
+
+
+if mode == "Saved answers":
+    score = result.get("score")
+else:
+    score = (result.get("verification") or {}).get("score")
+
+
+if score is not None:
+    st.caption(
+        f"NLI entailment: {score:.4f} · "
+        "Highest score across cited paragraphs"
+    )
+
+
+evidence = result.get("evidence", [])
+
+st.subheader(f"Cited paragraphs ({len(evidence)})")
+
+if not evidence:
+    st.caption("No paragraphs cited.")
+else:
+    st.caption(
+        "Yellow marks words shared with the answer. "
+        "A match alone does not establish support."
+    )
+
+
+for i, passage in enumerate(evidence, 1):
+    if isinstance(passage, dict):
+        p = passage
     else:
-        st.success(r["answer"])
-        if r.get("supported") is False:
-            st.info("The checker could not confirm this answer from the cited paragraphs. Read them before relying on it.")
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Question type", r.get("question_type") or "-")
-    c2.metric("Evidence paragraphs", len(r["evidence"]))
-    c3.metric("Seconds", r.get("seconds", "-"))
-    if r["evidence"]:
-        st.subheader("Evidence")
-        for i, p in enumerate(r["evidence"], start=1):
-            st.markdown(f"**[P{i}] {html.escape(p.get('section', ''))}**")
-            st.markdown(highlight(p["text"], r["answer"]), unsafe_allow_html=True)
-    with st.expander("How the agent got here"):
-        for step in r["trace"]:
-            st.text(step)
+        p = {"text": passage}
+
+    label = " · ".join(
+        str(x)
+        for x in (
+            f"[{i}]",
+            p.get("section"),
+            p.get("para_id")
+        )
+        if x
+    )
+
+    st.text(label)
+
+    st.markdown(
+        f'<div class="passage">{highlight(p["text"], answer)}</div>',
+        unsafe_allow_html=True
+    )
+
+
+if result.get("trace"):
+    with st.expander("Agent trace"):
+        st.json(result["trace"])
