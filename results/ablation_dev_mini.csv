@@ -1,0 +1,6 @@
+row,Answer F1,Evidence F1,Answer F1 extractive,Answer F1 abstractive,Answer F1 boolean,Answer F1 none,Missing predictions,n_questions,abstention_precision,abstention_recall,abstention_f1,n_abstained
+bm25,39.03,41.1,40.48,16.69,32.26,90.0,0,300,0.1311,0.9412,0.2302,122
+dense,39.04,38.34,40.79,12.69,41.94,87.1,0,300,0.119,0.8824,0.2098,126
+hybrid,38.52,40.63,41.63,15.73,34.38,78.57,0,300,0.1228,0.8235,0.2137,114
+hybrid+rerank,46.08,51.14,49.56,18.81,54.84,80.0,0,300,0.1443,0.8235,0.2456,97
+agent,51.67,51.79,58.22,25.43,70.59,52.0,0,300,0.2667,0.4706,0.3404,30

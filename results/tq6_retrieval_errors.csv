@@ -1,0 +1,4 @@
+category,questions,agent_answer_f1,agent_refused,share,table or figure,text,abstractive,boolean,extractive,none
+found in top 5,1085,59.6,7.7,80.3,207,878,292,148,616,29
+ranked too low,195,46.1,13.8,14.4,19,176,41,31,108,15
+never retrieved,71,47.4,19.7,5.3,27,44,17,21,24,9

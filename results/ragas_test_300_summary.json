@@ -1,0 +1,21 @@
+{
+  "system": "results/test_v22_agent.jsonl",
+  "judge": "gemini-3.5-flash-lite",
+  "answers": 300,
+  "scored": 300,
+  "mean faithfulness": 0.7725,
+  "share fully faithful (1.0)": 0.75,
+  "by answer type": {
+    "abstractive": 0.8507,
+    "boolean": 0.4889,
+    "extractive": 0.8195,
+    "none": 0.7143
+  },
+  "statuses": {
+    "scored": 300
+  },
+  "minutes": 2.5,
+  "input_tokens": 415946,
+  "output_tokens": 56249,
+  "estimated USD": 0.265
+}

@@ -1,0 +1,4 @@
+model,setting,dev macro-F1,dev accuracy,F1 extractive,F1 abstractive,F1 boolean,F1 none
+majority class (extractive),,0.173,0.529,,,,
+TF-IDF + logistic regression (RT2),C=3,0.467,0.499,0.6,0.326,0.752,0.189
+Keras BiLSTM (RT3),5 epochs,0.494,0.579,0.703,0.266,0.83,0.176

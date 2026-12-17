@@ -1,0 +1,3 @@
+model,dense R@1,dense R@5,dense R@20,dense MRR,hybrid R@1,hybrid R@5,hybrid R@20,hybrid MRR,questions,train_pairs,train_minutes,train_loss
+all-MiniLM-L6-v2 (base),0.1467,0.4641,0.848,0.3716,0.1939,0.5194,0.8553,0.4221,923,,,
+"fine-tuned, 1 epoch",0.2645,0.6317,0.9154,0.5239,0.2379,0.5963,0.902,0.4875,923,11838.0,1.3,2.468

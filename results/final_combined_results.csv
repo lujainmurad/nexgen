@@ -1,4 +1,8 @@
-system,LLM,Answer F1,Evidence F1,evidence shown
-v2.2 agent (final system),Gemini 3.5 Flash-Lite,57.87,58.17,cited paragraphs
-frozen v1 agent,Gemini 3.5 Flash-Lite,53.13,56.57,cited paragraphs
-plain RAG (no agent),Gemini 3.5 Flash-Lite,51.56,54.91,cited paragraphs
+system,LLM,Answer F1,Evidence F1,evidence shown,R@5,MRR
+BM25 only,none,,21.55,top 2 paragraphs,0.5256,0.418
+dense only (MiniLM),none,,23.15,top 2 paragraphs,0.5475,0.4415
+"hybrid (BM25 + dense, RRF)",none,,25.24,top 2 paragraphs,0.5672,0.4653
+hybrid + fine-tuned reranker,none,,34.14,top 2 paragraphs,0.7112,0.592
+v2.2 agent (final system),Gemini 3.5 Flash-Lite,57.87,58.17,cited paragraphs,,
+frozen v1 agent,Gemini 3.5 Flash-Lite,53.13,56.57,cited paragraphs,,
+plain RAG (no agent),Gemini 3.5 Flash-Lite,51.56,54.91,cited paragraphs,,
