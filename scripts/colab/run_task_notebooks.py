@@ -29,7 +29,10 @@ NOTEBOOKS = [
     "notebooks/24_RT5_results_by_type.ipynb",
     "notebooks/25_MW2_MW5_MW7_final_results.ipynb",
     "notebooks/26_MW6_MW8_integration_tests.ipynb",
+    "notebooks/16_LH6_qlora.ipynb",           # last: it installs newer transformers, TRL and PEFT (about 70 min)
 ]
+LH6_PACKAGES = ["transformers==5.26.0", "trl==1.19.0", "peft==0.22.0", "accelerate>=1.12", "datasets>=4.7",
+                "bitsandbytes", "rank_bm25"]
 
 
 def sh(*args, check=True):
@@ -47,6 +50,9 @@ def main(only=None):
         if only and not any(o in nb for o in only):
             continue
         started = time.time()
+        if "16_LH6" in nb and not os.path.exists("/content/.lh6_packages"):
+            sh(sys.executable, "-m", "pip", "install", "-q", "-U", *LH6_PACKAGES)
+            open("/content/.lh6_packages", "w").write("installed")     # the notebook's first cell then skips its restart
         r = sh(sys.executable, "-m", "papermill", nb, nb, "-k", "python3", "--cwd", ROOT, check=False)
         status.append((nb, "ok" if r.returncode == 0 else "FAILED", round((time.time() - started) / 60, 1)))
         print(*status[-1], flush=True)
