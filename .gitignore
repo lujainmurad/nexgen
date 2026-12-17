@@ -230,3 +230,7 @@ __marimo__/
 !/data/processed/paper_index_ids.parquet
 checkpoints/
 .env
+
+# MW11: MLflow store, rebuilt from results/ by src/log_mlflow.py
+mlflow.db
+mlruns/

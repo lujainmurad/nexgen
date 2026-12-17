@@ -1,0 +1,12 @@
+# Build context rules for docker/Dockerfile only (BuildKit reads <Dockerfile>.dockerignore);
+# the API image uses the repository's .dockerignore.
+.git
+.env
+.env.*
+data/
+checkpoints/
+notebooks/
+**/__pycache__/
+*.pyc
+*.faiss
+.venv/

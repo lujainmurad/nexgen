@@ -1,0 +1,11 @@
+location,questions,answer_f1,evidence_f1,refused,system
+first third,529,61.5,59.0,6.0,v2.2 agent
+last third,235,62.4,72.4,8.5,v2.2 agent
+middle third,334,61.0,61.4,3.6,v2.2 agent
+no evidence,100,69.7,63.0,63.0,v2.2 agent
+table or figure,253,37.4,37.0,24.1,v2.2 agent
+first third,529,52.3,52.5,25.3,plain RAG
+last third,235,55.6,64.5,25.1,plain RAG
+middle third,334,52.9,58.1,21.3,plain RAG
+no evidence,100,81.6,85.0,85.0,plain RAG
+table or figure,253,32.6,35.0,41.5,plain RAG

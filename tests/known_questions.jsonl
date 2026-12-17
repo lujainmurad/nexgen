@@ -1,0 +1,5 @@
+{"question_id":"a87a009c242d57c51fc94fe312af5e02070f898b","paper_id":"1609.00425","question":"What predictive model do they build?","answer_type":"extractive"}
+{"question_id":"7793805982354947ea9fc742411bec314a6998f6","paper_id":"1804.11346","question":"Are the annotations automatic or manually created?","answer_type":"abstractive"}
+{"question_id":"f03112b868b658c954db62fc64430bebbaa7d9e0","paper_id":"1802.08636","question":"Do they use other evaluation metrics besides ROUGE?","answer_type":"boolean"}
+{"question_id":"ce6a3ca102a5ee62e86fc7def3b20b1f10d1eb25","paper_id":"1905.10851","question":"Do they report results only on English data?","answer_type":"none"}
+{"question_id":"53014cfb506f6fffb22577bf580ae6f4d5317ce5","paper_id":"1908.08345","question":"What are the datasets used for evaluation?","answer_type":"extractive"}

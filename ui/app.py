@@ -16,6 +16,8 @@ API = os.getenv(
     "http://127.0.0.1:8000"
 ).rstrip("/")
 
+HEADERS = {"X-App-Password": os.getenv("APP_PASSWORD", "")}   # only checked when the API sets one
+
 
 st.set_page_config(
     page_title="NexGen | Paper reader",
@@ -139,13 +141,15 @@ def request(path, payload=None):
         if payload is None:
             response = requests.get(
                 API + path,
-                timeout=10
+                timeout=10,
+                headers=HEADERS
             )
         else:
             response = requests.post(
                 API + path,
                 json=payload,
-                timeout=120
+                timeout=120,
+                headers=HEADERS
             )
 
         response.raise_for_status()

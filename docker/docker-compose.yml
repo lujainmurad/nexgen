@@ -1,29 +1,30 @@
+# MW6: the API and the Streamlit interface (RT4), run from the repository root:
+#   cp .env.example .env                                  # then put GEMINI_API_KEY (and APP_PASSWORD, if wanted) in .env
+#   docker compose -f docker/docker-compose.yml up --build -d
+#   NEXGEN_API=http://localhost:8000 python -m pytest -v tests/test_api_integration.py
+# The API image is the repository's Dockerfile, the same self-contained image Cloud Run serves
+# (QASPER papers, dense index and models built in), so nothing has to be mounted.
 services:
   api:
-    build: .
-    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
-    ports: ["8000:8000"]
-    env_file: .env
-    volumes:
-      - ./data:/app/data
-      - ./checkpoints:/app/checkpoints
-      - hf-cache:/root/.cache/huggingface
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    ports: ["8000:7860"]
+    env_file: ../.env
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import json, urllib.request; assert json.load(urllib.request.urlopen('http://localhost:7860/health'))['status'] == 'ok'"]
       interval: 30s
       timeout: 5s
       retries: 10
       start_period: 120s
   ui:
-    build: .
-    command: streamlit run ui/app.py --server.port 8501 --server.address 0.0.0.0
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
     ports: ["8501:8501"]
+    env_file: ../.env                 # APP_PASSWORD, if the API has one
     environment:
-      NEXGEN_API: http://api:8000
-    volumes:
-      - ./data:/app/data
+      NEXGEN_API: http://api:7860
     depends_on:
       api:
         condition: service_healthy
-volumes:
-  hf-cache:
