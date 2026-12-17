@@ -29,8 +29,10 @@ dev (`results/v22_dev.csv`); plain RAG and v1 were run on test on 13 Dec, v2.2 o
 
 - **X1, manual review:** `results/review_sheet.csv` has 50 test answers, each assigned to two of the five members
   (20 each). Once both ratings are filled in, notebook 25 computes Cohen's kappa.
-- **LH6 (optional), QLoRA on Qwen3-4B:** the first run on 17 Dec stopped on a T4 dtype error (bfloat16); the fix is
-  in notebook 16, which is running again on Colab.
+- **LH6 (optional), QLoRA on Qwen3-4B:** trained on 17 Dec (notebook 16), but the adapter declined 298 of the 300
+  dev_mini questions (12.78 Answer F1): its training prompts gave only answerable questions a type-specific rule, so
+  it learned to decline whenever it saw the general rule that every question gets at inference. Fixed in
+  `src/sft.py`; the training run has to be repeated.
 
 ## Questions to try on the live site
 
