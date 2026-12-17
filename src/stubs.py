@@ -7,7 +7,7 @@ from __future__ import annotations
 
 
 def retrieve(paper_id: str, query: str, k: int = 20) -> list[dict]:
-    """Ahmad + Tasneem (src/retrieval.py): hybrid BM25 + dense, top k passages of ONE paper."""
+    """src/retrieval.py: hybrid BM25 + dense, top k passages of ONE paper."""
     return [{"para_id": f"{paper_id}::{i}", "text": f"stub paragraph {i}", "section": "Stub", "score": 1.0 / (i + 1)}
             for i in range(k)]
 

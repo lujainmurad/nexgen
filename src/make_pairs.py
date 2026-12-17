@@ -3,7 +3,7 @@
 train_pairs.parquet: one row per (question, gold paragraph, hard negative) with columns
     query, positive, negative, paper_id, question_id.
     LH13's training turns each row into (query, positive, 1) and (query, negative, 0);
-    Ahmad's optional bi-encoder fine-tuning (AA2) can use the rows as they are.
+    the optional bi-encoder fine-tuning (AA2) can use the rows as they are.
 dev_rerank.jsonl: one line per dev question with gold evidence:
     {"query", "positive": [gold texts], "documents": [hybrid top-20 texts]},
     the format of CrossEncoderRerankingEvaluator with always_rerank_positives=False.

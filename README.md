@@ -13,8 +13,22 @@ answer, then asking an LLM to answer from those paragraphs only, with citations,
 | **v2.2 agent** (final system, served by the web app) | **57.87** | **58.17** | **60.82** | **79.05** | **188** | **0.37** / 0.70 |
 
 Scored with AllenAI's official QASPER evaluator (`src/evaluate.py`); `results/final_test_results.csv`. Every
-setting was chosen on dev; test was run once at the end. Per answer type and evidence location:
-`results/rt5_by_type.csv`, `results/rt5_by_location.csv`.
+setting was chosen on dev. Plain RAG and the frozen v1 agent were run on test once, on Dec 13; the agent was then
+improved on dev only (v2 to v2.2, notebook 12) and v2.2 was run on test once, so v1 is the strictly held-out
+result. Per answer type and evidence location: `results/rt5_by_type.csv`, `results/rt5_by_location.csv`.
+
+Live demo: <https://nexgen-s7uadw52za-uc.a.run.app> (Google Cloud Run; the site asks for a password, which the
+team shares with reviewers).
+
+## Team (Group 9)
+
+| Member | Role |
+|---|---|
+| Ghalib Abu Jafar | Team leader; answer generation with citations, NLI check, LLM comparison, MCP server, FastAPI backend |
+| Lojain Hamdan | Agent and workflow; repository, retrieval baselines and dense-retrieval experiments, reranker fine-tuning, integration, test runs, error analysis, web app and Cloud Run |
+| Tasneem Qawasmi | Data tables, quality checks and EDA; BM25 and fusion tuning, pretrained rerankers, reranker selection |
+| Randa Taji | RAGAS faithfulness, results by question type, Streamlit interface |
+| Marian Wahab | Evaluation package, ablation study, review sheet, Docker and integration tests |
 
 ## Data
 
@@ -54,6 +68,7 @@ Always load them with `load_tables(split)` from `src/data.py`. Reading the quest
 | `src/faithfulness.py`, `src/ragas_test.py` | RT7 RAGAS faithfulness (Gemini judge); MW7 on 300 answered test answers |
 | `src/ablation.py`, `src/manual_review.py` | MW4 ablation runner; MW5 review sheet (50 answers, rubric) |
 | `src/embed_compare.py`, `src/finetune_dense.py` | AA1 embedding models compared; AA2 MiniLM fine-tuned with MNRL |
+| `src/tune_retrieval.py` | TQ1 BM25 and fusion grids; TQ2 pretrained and fine-tuned rerankers compared |
 | `src/test_retrieval_rows.py`, `src/retrieval_errors.py` | AA5/TQ5 retrieval-only test rows; TQ6 never retrieved vs ranked too low |
 | `src/train_classifier.py`, `src/classify.py` | RT2 TF-IDF + logistic regression and RT3 Keras BiLSTM question-type classifiers |
 | `src/results_by_type.py`, `src/final_tables.py` | RT5 scores by answer type and evidence location; MW7 final tables |
@@ -168,6 +183,9 @@ Uploaded papers are kept in `data/uploads/` for the life of the container.
 
 ## Notebooks, one per task
 
+Each notebook runs top to bottom in a fresh Colab session (the first cell clones this repository and mounts the team
+Drive) and is saved with its outputs. Every notebook ends with the numbers it produced.
+
 | Notebook | Task | What it shows |
 |---|---|---|
 | `01_data_and_eda` | A1–A4 | QASPER tables, quality checks, six EDA figures |
@@ -176,13 +194,29 @@ Uploaded papers are kept in `data/uploads/` for the life of the container.
 | `04_TQ4_reranker_decision` | TQ4 | keep the fine-tuned reranker? (yes) |
 | `05_LH5_abstention` | LH5 | score threshold vs LLM judge for refusing to answer |
 | `06_LH7_open_llm_writer` | LH7 | Qwen3-4B in 4-bit against Gemini as the answer writer |
-| `06_gpu_runs_lh8_mw10_lh10_lh12` | LH8, MW10, LH10, LH12 | the executed frozen dev and test runs, error analysis and MCP trace (outputs saved) |
+| `06_gpu_runs_lh8_mw10_lh10_lh12` | LH13, TQ4, LH5, LH7, LH12 | the original combined GPU notebook (Dec 11–13), kept with its outputs as the record of those runs; notebooks 03–11 split it into one task each |
 | `07_LH4_agent` | LH4 | the LangGraph agent and its first scores |
-| `08`–`11` | LH8, LH9/MW10, LH10, LH12 | the same runs one task per notebook; `RUN = False` rescores the saved answers for free |
+| `08_LH8_integration_dev_run` | LH8 | the frozen v1 agent on all dev questions |
+| `09_LH9_MW10_test_run` | LH9, MW10 | the frozen test run: v1 agent and plain RAG |
+| `10_LH10_error_analysis` | LH10 | why v1 refused or erred, from its traces |
+| `11_LH12_mcp_tools` | LH12 | the agent retrieving through the MCP server |
+| `12_v2_agent_fewer_refusals` | v2–v2.2 | the agent versions on dev, why v2.2 still refuses, the final test scores |
 | `13_web_app_demo`, `14_demo` | GA5, demo | the web app and the agent run from Colab |
-| `15_final_runs` | AA1, AA2, AA5, TQ5, TQ6, RT2, RT3, MW4, MW6, MW7 | the remaining tasks, run once on Dec 17 (outputs saved) |
+| `15_final_runs` | AA1, AA2, AA5, TQ5, TQ6, RT2, RT3, MW4, MW6, MW7 | the remaining tasks in one run on Dec 17 (outputs saved); notebooks 17–26 give each its own notebook |
 | `16_LH6_qlora` | LH6 | QLoRA fine-tuning of Qwen3-4B and its score on the GA4 evidence |
-| `evaluation_package`, `ablation_runner`, `Manual_Review`, `Test_Run`, `Test_Scoring`, `MW6_Docker_Integration`, `Integration_Testing` | MW1–MW8 | Marian's evaluation, review and integration notebooks |
+| `17_AA1_embedding_models` | AA1 | four embedding models on dev, alone and fused with BM25 |
+| `18_AA2_dense_finetuning` | AA2 | MiniLM fine-tuned on the QASPER training pairs |
+| `19_TQ1_TQ2_bm25_fusion_rerankers` | TQ1, TQ2 | BM25 (k1, b, stemming) and fusion grids; three rerankers |
+| `20_RT2_RT3_question_type_classifier` | RT2, RT3 | TF-IDF + logistic regression and a Keras BiLSTM |
+| `21_MW1_evaluation_package` | MW1 | `score()` against the official evaluator, the command line and the log |
+| `22_MW4_ablation` | MW4 | what each component adds, on dev_mini |
+| `23_AA5_TQ5_TQ6_test_retrieval` | AA5, TQ5, TQ6 | retrieval-only test rows; evidence never retrieved vs ranked too low |
+| `24_RT5_results_by_type` | RT5 | test scores by answer type and evidence location |
+| `25_MW2_MW5_MW7_final_results` | MW2, MW5, MW7, MW11 | final tables, RAGAS, the two-rater review sheet and agreement, MLflow |
+| `26_MW6_MW8_integration_tests` | MW6, MW8 | the API tests and the Streamlit interface against the final system |
+
+Notebooks 08–11 rescore the saved answers for free (`RUN = False`), and so do 22 and 25 for their Gemini calls; set
+`RUN = True` to call Gemini again.
 
 ## Reproducing every result
 
@@ -194,8 +228,10 @@ never regenerated for the test set: test was answered once, by the frozen code.
 | MW1 | `python src/evaluate.py results/test_v22_agent.jsonl --split test [--text_evidence_only]` | a row in `results/log.csv` |
 | MW7 | `python src/final_tables.py` | `results/final_test_results.csv`, `results/final_combined_results.csv` |
 | MW7 RAGAS | `pip install -r requirements-rt.txt && python src/ragas_test.py` | `results/ragas_test_300*.{csv,json}` |
-| MW4 | `python src/ablation.py --split dev --mini` (notebook 15 runs the LLM calls 12 at a time) | `results/ablation_dev_mini.csv` |
-| MW5 | `python src/manual_review.py results/test_v22_agent.jsonl --split test` | `results/review_sheet.csv` |
+| MW4 | `python src/ablation.py --split dev --mini` (notebook 15 ran the LLM calls 12 at a time) | `results/ablation_dev_mini.csv` |
+| MW5 | `python src/manual_review.py results/test_v22_agent.jsonl --split test` | `results/review_sheet.csv` (two raters per answer) |
+| MW5 agreement | `from manual_review import agreement; agreement()` once both raters have filled the sheet | Cohen's kappa per judgement |
+| TQ1, TQ2 | `python src/tune_retrieval.py` (GPU for the rerankers) | `results/tq1_bm25_tuning.csv`, `results/tq1_fusion_tuning.csv`, `results/tq2_rerankers.csv` |
 | AA1 | `python src/embed_compare.py` (GPU) | `results/aa1_embedding_comparison.csv` |
 | AA2 | `python src/finetune_dense.py` (GPU) | `results/aa2_dense_finetuning.csv` |
 | AA5, TQ5 | `python src/test_retrieval_rows.py` | `results/test_retrieval_rows.csv` |
@@ -219,7 +255,7 @@ NEXGEN_API=http://localhost:8000 python -m pytest -v tests/test_api_integration.
 The API is the repository's `Dockerfile` (the image Cloud Run serves) on <http://localhost:8000/docs>, the
 Streamlit interface (RT4) is on <http://localhost:8501>. The seven tests: `/health`, five known dev questions (two
 extractive, one abstractive, one yes/no, one unanswerable: `tests/known_questions.jsonl`, made by
-`tests/generate_known_questions.py`) and an unknown paper (404). Where Docker is not available (Colab), notebook 15
+`tests/generate_known_questions.py`) and an unknown paper (404). Where Docker is not available (Colab), notebook 26
 starts the same API with uvicorn and runs the same tests, then opens the Streamlit page with Streamlit's test runner.
 
 ## Releases
