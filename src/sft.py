@@ -45,8 +45,9 @@ def build_sft(paras: pd.DataFrame, qs: pd.DataFrame, rank, n: int = 2000, top_n:
         rng.shuffle(ids)
         passages = [short({"para_id": i, "text": text_of[i], "section": section_of[i]}) for i in ids]
         target["citations"] = [f"P{ids.index(g) + 1}" for g in gold_ids]
-        rule = RULES.get(q.answer_type if q.answer_type != "none" else None, RULES[None])
-        prompt = PROMPT.format(rule=rule, question=q.question, paragraphs=numbered(passages))
+        # the general rule, as at inference (no question type is given there); a type-specific rule here would mark
+        # every answerable example, and the model would learn to decline whenever it sees the general rule
+        prompt = PROMPT.format(rule=RULES[None], question=q.question, paragraphs=numbered(passages))
         out.append({"prompt": [{"role": "user", "content": prompt}],
                     "completion": [{"role": "assistant", "content": json.dumps(target)}],
                     "question_id": q.question_id})
