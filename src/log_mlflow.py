@@ -14,8 +14,9 @@ import re
 import pandas as pd
 
 EXPERIMENTS = {   # experiment: results file (its first column names the run)
-    "TQ1 BM25 tuning (dev)": "results/tasneem_tq1_bm25_tuning.csv",
-    "TQ2 pretrained rerankers (dev)": "results/tasneem_final_comparison.csv",
+    "TQ1 BM25 tuning (dev)": "results/tq1_bm25_tuning.csv",
+    "TQ1 fusion tuning (dev)": "results/tq1_fusion_tuning.csv",
+    "TQ2 rerankers (dev)": "results/tq2_rerankers.csv",
     "AA1 embedding models (dev)": "results/aa1_embedding_comparison.csv",
     "AA2 dense fine-tuning (dev)": "results/aa2_dense_finetuning.csv",
     "LH13/TQ4 reranker fine-tuning (dev)": "results/tq4_reranker_dev.csv",
@@ -32,6 +33,9 @@ EXPERIMENTS = {   # experiment: results file (its first column names the run)
     "MW1 evaluation log": "results/log.csv",
     "MW10/MW7 test results": "results/final_test_results.csv",
     "AA5/TQ5 retrieval rows (test)": "results/test_retrieval_rows.csv",
+    "TQ6 retrieval errors (test)": "results/tq6_retrieval_errors.csv",
+    "RT5 results by answer type (test)": "results/rt5_by_type.csv",
+    "RT5 results by evidence location (test)": "results/rt5_by_location.csv",
 }
 
 

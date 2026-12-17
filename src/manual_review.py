@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import pandas as pd
 
-RATERS = ['Ghalib', 'Lojain', 'Randa', 'Marian', 'Tasneem', 'Ahmad']
+RATERS = ['Ghalib', 'Lojain', 'Randa', 'Marian', 'Tasneem']
 RUBRIC = '''Faithfulness: Supported = all claims stated in cited evidence; Partly = some claims supported; Not supported = claims unsupported or contradicted.
 Correctness: Yes / No / Unsure, based on the original paper. Review independently; add notes for uncertain judgments.'''
 
@@ -36,8 +36,9 @@ def create_review_sheet(predictions_path, split='test', n=50, output='results/re
     sheet = pd.DataFrame({'item': sample.index+1, 'question_id': sample.question_id,
         'question': sample.question_id.map(qtext), 'answer': sample.predicted_answer,
         'evidence': sample.predicted_evidence.map('\n\n'.join),
-        'rater': [RATERS[i % len(RATERS)] for i in range(n)],
-        'faithful': '', 'correct': '', 'note': ''})
+        'rater_1': [RATERS[i % len(RATERS)] for i in range(n)],             # two independent raters per answer (X1),
+        'rater_2': [RATERS[(i + 2) % len(RATERS)] for i in range(n)],       # never the same person, for Cohen's kappa
+        'faithful_1': '', 'correct_1': '', 'faithful_2': '', 'correct_2': '', 'note': ''})
     if sheet.question.isna().any():
         raise ValueError('Missing question text')
     path = Path(output)
@@ -47,8 +48,20 @@ def create_review_sheet(predictions_path, split='test', n=50, output='results/re
     sheet.to_csv(path, index=False)
     print(RUBRIC)
     print(f'Saved {len(sheet)} items to {path}')
-    print(sheet.rater.value_counts().to_string())
+    print(pd.concat([sheet.rater_1, sheet.rater_2]).value_counts().to_string())
     return sheet
+
+def agreement(path='results/review_sheet.csv'):
+    """MW7: Cohen's kappa between the two raters of each answer, and the share rated Supported / Yes, once filled in."""
+    from sklearn.metrics import cohen_kappa_score
+    sheet = pd.read_csv(path, dtype=str).fillna('')
+    rows = []
+    for col, good in (('faithful', 'Supported'), ('correct', 'Yes')):
+        both = sheet[(sheet[f'{col}_1'] != '') & (sheet[f'{col}_2'] != '')]
+        rows.append({'judgement': col, 'rated by both': len(both),
+                     'Cohen kappa': round(cohen_kappa_score(both[f'{col}_1'], both[f'{col}_2']), 3) if len(both) else None,
+                     f'share {good} (rater 1)': round((both[f'{col}_1'] == good).mean(), 3) if len(both) else None})
+    return pd.DataFrame(rows)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
