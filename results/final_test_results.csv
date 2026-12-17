@@ -1,0 +1,7 @@
+system,gold evidence,Answer F1,Evidence F1,Answer F1 extractive,Answer F1 abstractive,Answer F1 boolean,Answer F1 none,Missing predictions,n_questions,abstention_precision,abstention_recall,abstention_f1,n_abstained
+v2.2 agent (final system),all,57.87,58.17,61.12,25.68,79.05,76.47,0,1451,0.367,0.7041,0.4825,188
+v2.2 agent (final system),text only,57.87,60.82,61.12,25.68,79.05,76.47,0,1451,0.367,0.7041,0.4825,188
+frozen v1 agent,all,53.13,56.57,56.07,22.84,57.43,89.53,0,1451,0.2075,0.898,0.3372,424
+frozen v1 agent,text only,53.13,60.56,56.07,22.84,57.43,89.53,0,1451,0.2075,0.898,0.3372,424
+plain RAG (no agent),all,51.56,54.91,53.69,21.39,56.72,90.96,0,1451,0.196,0.9082,0.3225,454
+plain RAG (no agent),text only,51.56,59.11,53.69,21.39,56.72,90.96,0,1451,0.196,0.9082,0.3225,454

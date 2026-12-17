@@ -4,6 +4,18 @@ We answer questions about a scientific paper (QASPER dataset) by finding the par
 answer, then asking an LLM to answer from those paragraphs only, with citations, or to say
 "Unanswerable".
 
+## Results on the held-out test set (416 papers, 1,451 questions, each system run once)
+
+| System | Answer F1 | Evidence F1 | Evidence F1, text-only gold | Yes/no F1 | Refusals | Abstention precision / recall |
+|---|---|---|---|---|---|---|
+| plain RAG (baseline) | 51.56 | 54.91 | 59.11 | 56.72 | 454 | 0.20 / 0.91 |
+| frozen v1 agent (tag `v1.0-frozen`) | 53.13 | 56.57 | 60.56 | 57.43 | 424 | 0.21 / 0.90 |
+| **v2.2 agent** (final system, served by the web app) | **57.87** | **58.17** | **60.82** | **79.05** | **188** | **0.37** / 0.70 |
+
+Scored with AllenAI's official QASPER evaluator (`src/evaluate.py`); `results/final_test_results.csv`. Every
+setting was chosen on dev; test was run once at the end. Per answer type and evidence location:
+`results/rt5_by_type.csv`, `results/rt5_by_location.csv`.
+
 ## Data
 
 The processed tables are on Google Drive, so no one has to rebuild them:
@@ -33,6 +45,21 @@ Always load them with `load_tables(split)` from `src/data.py`. Reading the quest
 | `src/eval_retrieval.py` | Maps gold evidence to paragraphs; Recall@K, Hit@K, MRR; prediction files for the evaluator |
 | `src/llm.py` | One client for Gemini, Groq, Ollama or vLLM (all speak the OpenAI chat protocol) |
 | `src/qasper_evaluator.py` | AllenAI's official QASPER scorer, unchanged |
+| `src/evaluate.py` | MW1: scores any predictions file (official metrics + abstention); logs to `results/log.csv` |
+| `src/config.py`, `src/stubs.py` | LH2: every frozen setting in one place; the integration contract |
+| `src/rerank.py`, `src/generate.py`, `src/verify.py` | the fine-tuned cross-encoder (LH13/TQ4), the cited-answer writer (GA1), the NLI checker (GA2) |
+| `src/agent.py`, `src/run_test.py` | the LangGraph agent (v1 frozen, v2.2 final; `NEXGEN_AGENT`) and the resumable test runner |
+| `src/mcp_server.py`, `src/build_paper_index.py` | GA3/LH12 MCP tools; AA3 paper-search index over titles and abstracts |
+| `src/compare_llms.py`, `src/sft.py` | GA4/LH7 LLM comparison on frozen evidence; LH6 QLoRA training data and the local-model client |
+| `src/faithfulness.py`, `src/ragas_test.py` | RT7 RAGAS faithfulness (Gemini judge); MW7 on 300 answered test answers |
+| `src/ablation.py`, `src/manual_review.py` | MW4 ablation runner; MW5 review sheet (50 answers, rubric) |
+| `src/embed_compare.py`, `src/finetune_dense.py` | AA1 embedding models compared; AA2 MiniLM fine-tuned with MNRL |
+| `src/test_retrieval_rows.py`, `src/retrieval_errors.py` | AA5/TQ5 retrieval-only test rows; TQ6 never retrieved vs ranked too low |
+| `src/train_classifier.py`, `src/classify.py` | RT2 TF-IDF + logistic regression and RT3 Keras BiLSTM question-type classifiers |
+| `src/results_by_type.py`, `src/final_tables.py` | RT5 scores by answer type and evidence location; MW7 final tables |
+| `src/log_mlflow.py` | MW11: every results table mirrored into MLflow |
+| `api/`, `web/`, `ui/` | GA5 FastAPI backend; the web interface; RT4 Streamlit interface |
+| `docker/`, `tests/` | MW6 Docker compose (API + Streamlit) and the API integration tests |
 | `notebooks/` | One notebook per task |
 | `results/`, `figures/` | Scores and charts |
 
@@ -149,11 +176,62 @@ Uploaded papers are kept in `data/uploads/` for the life of the container.
 | `04_TQ4_reranker_decision` | TQ4 | keep the fine-tuned reranker? (yes) |
 | `05_LH5_abstention` | LH5 | score threshold vs LLM judge for refusing to answer |
 | `06_LH7_open_llm_writer` | LH7 | Qwen3-4B in 4-bit against Gemini as the answer writer |
+| `06_gpu_runs_lh8_mw10_lh10_lh12` | LH8, MW10, LH10, LH12 | the executed frozen dev and test runs, error analysis and MCP trace (outputs saved) |
 | `07_LH4_agent` | LH4 | the LangGraph agent and its first scores |
-| `08_LH8_integration_dev_run` | LH8 | the frozen system on all of dev |
-| `09_LH9_MW10_test_run` | LH9 / MW10 | the held-out test run, agent vs plain RAG, against the targets |
-| `10_LH10_error_analysis` | LH10 | every test mistake by cause; would refusing less help? |
-| `11_LH12_mcp_tools` | LH12 | the agent with its retrieval through the MCP server |
-| `12_v2_refusal_fix` | after LH10 | why the agent refused answerable questions, and the fix |
-| `13_web_app_test` | GA5, deployment | the web server on a clean machine: upload, ask, stream |
-| `14_demo` | demo | asking the system questions in Colab |
+| `08`–`11` | LH8, LH9/MW10, LH10, LH12 | the same runs one task per notebook; `RUN = False` rescores the saved answers for free |
+| `13_web_app_demo`, `14_demo` | GA5, demo | the web app and the agent run from Colab |
+| `15_final_runs` | AA1, AA2, AA5, TQ5, TQ6, RT2, RT3, MW4, MW6, MW7 | the remaining tasks, run once on Dec 17 (outputs saved) |
+| `16_LH6_qlora` | LH6 | QLoRA fine-tuning of Qwen3-4B and its score on the GA4 evidence |
+| `evaluation_package`, `ablation_runner`, `Manual_Review`, `Test_Run`, `Test_Scoring`, `MW6_Docker_Integration`, `Integration_Testing` | MW1–MW8 | Marian's evaluation, review and integration notebooks |
+
+## Reproducing every result
+
+Set up as above (Colab with a T4 for the GPU rows), with `GEMINI_API_KEY` in Colab Secrets. Saved predictions are
+never regenerated for the test set: test was answered once, by the frozen code.
+
+| Task | Command | Writes |
+|---|---|---|
+| MW1 | `python src/evaluate.py results/test_v22_agent.jsonl --split test [--text_evidence_only]` | a row in `results/log.csv` |
+| MW7 | `python src/final_tables.py` | `results/final_test_results.csv`, `results/final_combined_results.csv` |
+| MW7 RAGAS | `pip install -r requirements-rt.txt && python src/ragas_test.py` | `results/ragas_test_300*.{csv,json}` |
+| MW4 | `python src/ablation.py --split dev --mini` (notebook 15 runs the LLM calls 12 at a time) | `results/ablation_dev_mini.csv` |
+| MW5 | `python src/manual_review.py results/test_v22_agent.jsonl --split test` | `results/review_sheet.csv` |
+| AA1 | `python src/embed_compare.py` (GPU) | `results/aa1_embedding_comparison.csv` |
+| AA2 | `python src/finetune_dense.py` (GPU) | `results/aa2_dense_finetuning.csv` |
+| AA5, TQ5 | `python src/test_retrieval_rows.py` | `results/test_retrieval_rows.csv` |
+| TQ6 | `python src/retrieval_errors.py` (after AA5) | `results/tq6_retrieval_errors.csv`, `results/tq6_examples.csv` |
+| RT2, RT3 | `python src/train_classifier.py` | `results/rt2_rt3_classifier.csv`, `figures/qtype_confusion_*.png` |
+| RT5 | `python src/results_by_type.py` | `results/rt5_by_*.csv`, `figures/errors_by_type_and_location.png` |
+| LH6 | notebook `16_LH6_qlora` (T4, about 70 minutes) | `results/lh6_qlora.csv`, `figures/lh6_qlora_loss.png` |
+| MW11 | `pip install mlflow && python src/log_mlflow.py`, then `mlflow ui --backend-store-uri sqlite:///mlflow.db` | `mlflow.db` (not committed) |
+
+The frozen system uses MiniLM for dense retrieval and no question-type classifier (`USE_STUBS` in `src/config.py`):
+AA1, AA2 and RT2/RT3 are reported as separate studies and were not switched in after the freeze.
+
+## Docker compose and integration tests (MW6)
+
+```bash
+cp .env.example .env                                   # GEMINI_API_KEY, and APP_PASSWORD if the API should ask for one
+docker compose -f docker/docker-compose.yml up --build -d
+NEXGEN_API=http://localhost:8000 python -m pytest -v tests/test_api_integration.py
+```
+
+The API is the repository's `Dockerfile` (the image Cloud Run serves) on <http://localhost:8000/docs>, the
+Streamlit interface (RT4) is on <http://localhost:8501>. The seven tests: `/health`, five known dev questions (two
+extractive, one abstractive, one yes/no, one unanswerable: `tests/known_questions.jsonl`, made by
+`tests/generate_known_questions.py`) and an unknown paper (404). Where Docker is not available (Colab), notebook 15
+starts the same API with uvicorn and runs the same tests, then opens the Streamlit page with Streamlit's test runner.
+
+## Releases
+
+- `v1.0-frozen`: the frozen v1 system (commit `4981797`), the one the dev run (LH8) and the first test run (MW10) used.
+- `v1.0`: the final validated release on `main` (v2.2 agent, all task scripts and results). After it, bug fixes only.
+
+The live site runs this image on Google Cloud Run (`us-central1`), with `GEMINI_API_KEY` and `APP_PASSWORD` from
+Secret Manager (`deploy/cloudrun/set_secrets.sh`) and a daily question cap.
+
+## Limitations
+
+The system reads paragraph text and captions, not the contents of tables and figures (questions whose evidence is a
+table or figure score lowest: `results/rt5_by_location.csv`). Abstractive answers stay weak, and the NLI checker is
+a weak signal of correctness (`results/checker_study_dev.csv`).

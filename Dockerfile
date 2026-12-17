@@ -9,6 +9,8 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
 COPY --chown=user . .
 ARG NEXGEN_RERANKER_URL=""
 RUN python scripts/prepare.py && mkdir -p data/uploads && chown -R user /app
+# The models are built in, so the server never calls Hugging Face at start (a shared cloud IP gets HTTP 429)
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 USER user
 EXPOSE 7860
 CMD uvicorn api.main:app --host 0.0.0.0 --port ${PORT}
