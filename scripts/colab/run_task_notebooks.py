@@ -38,8 +38,9 @@ def sh(*args, check=True):
 
 def main(only=None):
     sh("git", "pull", "-q")
-    # an earlier RAGAS run pins older LangChain, Streamlit and OpenAI versions: bring back the current ones
-    sh(sys.executable, "-m", "pip", "install", "-q", "-U", "-r", "requirements.txt", "papermill")
+    # a RAGAS run (requirements-rt.txt) pins older LangChain, Streamlit and OpenAI versions: bring back the current ones
+    sh(sys.executable, "-m", "pip", "install", "-q", "-U", "langgraph", "langchain-core", "langchain-mcp-adapters",
+       "openai", "streamlit", "papermill")
     os.makedirs(f"{DRIVE}/04_Notebooks", exist_ok=True)
     status = []
     for nb in NOTEBOOKS:
