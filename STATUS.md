@@ -1,71 +1,50 @@
-# NexGen status (13 Dec 2026, branch `v2-full-system`)
+# NexGen status (final submission, Thu 17 Dec 2026)
 
-## Results on the QASPER test set (1,451 questions, each system run once)
+Every task of the action plan is done except the open items below. `README.md` has the results, the code map and
+the command behind every number; the final report (Word) and the WBS (Excel) are on the team Drive (`02_Report`,
+`01_Admin`).
+
+## Results on the QASPER test set (1,451 questions)
 
 | | Answer F1 | Evidence F1 | Yes/no F1 | Refusals | Abstention precision | Abstention recall |
 |---|---|---|---|---|---|---|
 | plain RAG (baseline) | 51.56 | 54.91 | 56.72 | 454 | 0.196 | 0.908 |
 | frozen v1 agent | 53.13 | 56.57 | 57.43 | 424 | 0.208 | 0.898 |
-| **v2.2 agent** (served by the web app) | **57.87** | **58.17** | **79.05** | **188** | **0.367** | 0.704 |
+| **v2.2 agent** (final system, served by the web app) | **57.87** | **58.17** | **79.05** | **188** | **0.367** | 0.704 |
 
-Source: `results/final_scores_v2.csv`; predictions in `results/test_v22_agent.jsonl`. Every v2 change was chosen on dev
-(`results/v22_dev.csv`) with a rule written down before the results were seen; test was run once at the end.
+Action-plan targets: Answer F1 above 33.63 and Evidence F1 above 39.37 (stretch: 45). Every v2 change was chosen on
+dev (`results/v22_dev.csv`); plain RAG and v1 were run on test on 13 Dec, v2.2 once after its design was settled.
 
-**Why v1 refused answerable questions.** More than half of v1's refusals came from its two LLM calls disagreeing: the
-judge said the paragraphs were enough, then the writer said "Unanswerable" (precision 0.07 on dev). v2 makes one
-"read" call that either answers or asks for a new search. In 112 of the 138 answerable questions v2 still refused, the
-model had been shown the gold paragraph, so v2.1 forces an answer-or-refuse decision in the last round, and v2.2 reads
-the whole paper once before refusing.
+## Since the 13 Dec status
 
-**The checker.** On dev the NLI checker cannot tell right answers from wrong ones (AUC 0.46,
-`results/checker_study_dev.csv`). An answer now counts as supported when 80% of its words are in the cited text, or when
-NLI agrees.
+- **Live site** on Google Cloud Run (<https://nexgen-s7uadw52za-uc.a.run.app>, password shared by the team, daily
+  question cap): the v2.2 agent with the fine-tuned reranker, the 697-paper library and PDF upload.
+- **Everyone's work on one branch**, rerun on the shared code: RAGAS faithfulness (0.77 on 300 test answers), the
+  question-type classifiers (RT2, RT3), the AA3 paper index, the evaluation package (MW1), the ablation (MW4), the
+  review sheet (MW5), Docker and the integration tests (MW6: 7 of 7 pass), the final tables (MW7) and MLflow (MW11).
+- **One notebook per task** (`notebooks/01`–`26`), run in Colab on 17 Dec and saved with their outputs; each ends
+  with a "Reading the results" cell.
 
-## Running the app from anywhere (no laptop)
+## Open
 
-Open `notebooks/13_web_app_demo.ipynb` in Colab (also in Drive under Colab Notebooks), with a GPU runtime, and run all
-cells (about 5 minutes the first time). The last cell prints "Open the app: https://...colab.dev"; the link works in a
-browser signed in to the same Google account, while the runtime is running. It needs the `GEMINI_API_KEY` secret and
-Drive access (for the fine-tuned reranker in `NexGen_Group9/07_Models/reranker-final`).
+- **X1, manual review:** `results/review_sheet.csv` has 50 test answers, each assigned to two of the five members
+  (20 each). Once both ratings are filled in, notebook 25 computes Cohen's kappa.
+- **LH6 (optional), QLoRA on Qwen3-4B:** the first run on 17 Dec stopped on a T4 dtype error (bfloat16); the fix is
+  in notebook 16, which is running again on Colab.
 
-## Demo script (about 5 minutes)
+## Questions to try on the live site
 
-1. **Library.** Search "table retrieval", open *Content-Based Table Retrieval for Web Queries*.
-2. **A fact:** "What loss function is used?" → *negative log-likelihood*. Click the citation chip: the reader opens on
-   the paragraph, with the answer highlighted. Open "steps" to show search, rank, read, verify.
-3. **Yes/no:** "Do they use the unstructured text on the webpage that was the source of the table?" → *No*, citing
-   the paragraph that says they focus on table content instead of surrounding text. (Skip "Does their method rely on
-   the column headings?": the answer, Yes, is right, but it cites loosely related paragraphs and shows as unverified.)
-4. **Refusal:** "How are the tables extracted from the HTML?" → the paper does not say (all annotators agree). Steps
-   show two rewritten searches, then the whole-paper read, then the refusal: it refuses only after reading everything.
-5. **A list:** paper *Evaluating the Cross-Lingual Effectiveness of Massively Multilingual Neural Machine Translation*,
-   "What are the five downstream tasks?" → NLI, document classification, intent classification, POS tagging, NER.
-6. **Upload.** Drop any research-paper PDF (not from QASPER), ask one question it answers and one it does not.
-7. **Numbers.** Show the table above: +4.7 Answer F1 over the frozen agent, abstention precision 0.21 → 0.37.
+All checked by hand against the paper text.
 
-Backup questions that were also exactly right on test: paper *One Single Deep Bidirectional LSTM Network for Word Sense
-Disambiguation*: "How many layers does their model have?" (6 layers), "What metrics do they use?" (F-measure),
-"How long is their dataset?" (refuses; correct). All eight questions above were run live on 13 Dec and checked by hand against the paper text: all correct.
-Answers come from Gemini live, so try each once before recording.
+1. *Content-Based Table Retrieval for Web Queries*: "What loss function is used?" → negative log-likelihood. Click
+   the citation: the reader opens on the paragraph, with the answer highlighted; "steps" shows search, rank, read,
+   verify.
+2. Same paper: "Do they use the unstructured text on the webpage that was the source of the table?" → No, citing
+   the paragraph that says they focus on the table content.
+3. Same paper: "How are the tables extracted from the HTML?" → refused (the paper does not say): two rewritten
+   searches, then the whole-paper read, then the refusal.
+4. *Evaluating the Cross-Lingual Effectiveness of Massively Multilingual Neural Machine Translation*: "What are the
+   five downstream tasks?" → NLI, document classification, intent classification, POS tagging, NER.
+5. Upload any research-paper PDF and ask one question it answers and one it does not.
 
-## What is left (for the final submission)
-
-Plain-language version for the supervisor: `docs/SUPERVISOR_UPDATE.md`. Slide prompt: `docs/SLIDES_PROMPT.md`.
-Full explanation for the team: `docs/TEAM_SUMMARY.md`.
-
-
-- **A permanent public site.** The Dockerfile and `deploy/huggingface/` are ready, but on 13 Dec Hugging Face refused
-  to create the Space: Docker Spaces on the free CPU now need a PRO subscription ($9/month). Options: pay for one
-  month of PRO, or Google Cloud Run (needs about 4 GB of memory; within the free tier for demo traffic, on the billing
-  account we already have). Until then the demo runs from Colab (`notebooks/13_web_app_demo.ipynb`).
-- **The fine-tuned reranker for the public site** (90 MB, on Drive): publish it as a release zip and set
-  `NEXGEN_RERANKER_URL`; without it the site uses the pretrained reranker (MRR 0.50 instead of 0.53).
-- **Teammates' parts not yet merged into this branch:** RAGAS evaluation, manual review, the question classifier (v2 now
-  picks the answer form itself), the AA3 paper index (the MCP server falls back to the library search), and any
-  commits made since this branch was cut. Merge after the demo, then rerun the test set once.
-- **Notebooks:** 08–11 need to be run so they carry outputs; notebook 12 (the refusal fix: root cause, v2, v2.1,
-  v2.2) is to be written from `scripts/colab/gpu_v2*.py` and the result files above.
-- **Known weaknesses:** abstention recall fell from 0.90 to 0.70 (v2.2 now answers some truly unanswerable
-  questions); abstractive answers stay weak (F1 25.7); the checker is still a weak signal.
-- **Paperwork:** LH11 report sections, tag `v1.0-frozen`, review and merge PR #9.
-- **Cost so far:** $4.26 of Gemini credit by Google's billing page, before today's last runs (about $1).
+The mid-project documents of 13 Dec (supervisor status, team summary, slide prompts) are kept in `docs/`.

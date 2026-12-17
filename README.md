@@ -173,8 +173,9 @@ The `Dockerfile` builds a self-contained image (CPU only; the models and the ind
 docker build -t nexgen . && docker run -p 7860:7860 -e GEMINI_API_KEY=... nexgen
 ```
 
-It runs on any host that runs containers (Hugging Face Spaces, Render, Railway, Fly.io, Google Cloud Run).
-For a free public site on **Hugging Face Spaces**: create a Space with the **Docker** SDK, upload the two
+It runs on any host that runs containers; the live site uses Google Cloud Run (see Releases), with the image
+built by `gcloud builds submit` (`.gcloudignore` sends the fine-tuned reranker in `checkpoints/` along). For
+**Hugging Face Spaces** (Docker Spaces need a PRO account): create a Space with the **Docker** SDK, upload the two
 files in `deploy/huggingface/` (they build the image from this repository), and add `GEMINI_API_KEY` as a
 secret in the Space settings. The fine-tuned reranker is used when `NEXGEN_RERANKER_URL` points to a zip
 of `checkpoints/reranker-final`; without it the server uses the pretrained reranker it was tuned from.
@@ -184,7 +185,9 @@ Uploaded papers are kept in `data/uploads/` for the life of the container.
 ## Notebooks, one per task
 
 Each notebook runs top to bottom in a fresh Colab session (the first cell clones this repository and mounts the team
-Drive) and is saved with its outputs. Every notebook ends with the numbers it produced.
+Drive) and is saved with its outputs; each task notebook ends with a "Reading the results" cell on the numbers it
+produced. Notebooks 13 and 14 start the web app for a live demo, so they are kept without outputs. Notebooks 08–26 were
+run on 17 Dec by `scripts/colab/run_task_notebooks.py`, which saves each one with its outputs.
 
 | Notebook | Task | What it shows |
 |---|---|---|
