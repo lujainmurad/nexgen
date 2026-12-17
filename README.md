@@ -241,7 +241,7 @@ never regenerated for the test set: test was answered once, by the frozen code.
 | TQ6 | `python src/retrieval_errors.py` (after AA5) | `results/tq6_retrieval_errors.csv`, `results/tq6_examples.csv` |
 | RT2, RT3 | `python src/train_classifier.py` | `results/rt2_rt3_classifier.csv`, `figures/qtype_confusion_*.png` |
 | RT5 | `python src/results_by_type.py` | `results/rt5_by_*.csv`, `figures/errors_by_type_and_location.png` |
-| LH6 | notebook `16_LH6_qlora` (T4, about 70 minutes) | `results/lh6_qlora.csv`, `figures/lh6_qlora_loss.png` |
+| LH6 | notebook `16_LH6_qlora` (T4, about 45 minutes) | `results/lh6_qlora.csv`, `figures/lh6_qlora_loss.png` |
 | MW11 | `pip install mlflow && python src/log_mlflow.py`, then `mlflow ui --backend-store-uri sqlite:///mlflow.db` | `mlflow.db` (not committed) |
 
 The frozen system uses MiniLM for dense retrieval and no question-type classifier (`USE_STUBS` in `src/config.py`):
